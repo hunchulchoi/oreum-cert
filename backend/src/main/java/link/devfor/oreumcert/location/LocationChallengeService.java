@@ -44,8 +44,8 @@ public class LocationChallengeService {
         secureRandom.nextBytes(bytes);
         String nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         Instant expiresAt = clock.instant().plusSeconds(properties.location().nonceTtlSeconds());
-        challenges.save(LocationChallenge.issue(userRef, oreumId, point.getId(), sha256(nonce), expiresAt));
-        return new IssuedChallenge(nonce, expiresAt, point.getRadiusMeters(),
+        var challenge = challenges.save(LocationChallenge.issue(userRef, oreumId, point.getId(), sha256(nonce), expiresAt));
+        return new IssuedChallenge(challenge.getId(), nonce, expiresAt, point.getRadiusMeters(),
                 properties.location().maxAccuracyMeters(), properties.location().maxAgeSeconds(),
                 point.getPolicyVersion());
     }
@@ -96,7 +96,7 @@ public class LocationChallengeService {
         }
     }
 
-    public record IssuedChallenge(String nonce, Instant expiresAt, int radiusMeters,
+    public record IssuedChallenge(UUID id, String nonce, Instant expiresAt, int radiusMeters,
                                   int maxAccuracyMeters, int maxAgeSeconds, int policyVersion) {}
 
     public record DecisionRequest(String nonce, double latitude, double longitude,
