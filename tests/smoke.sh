@@ -3,6 +3,8 @@ set -euo pipefail
 
 base_url="${1:-https://oreum.devfor.link}"
 oreum_id="44e5bef2-cd38-a65e-7eec-5a7b15c07b63"
+cookie_jar="$(mktemp)"
+trap 'rm -f "$cookie_jar"' EXIT
 
 wait_for_json_marker() {
   local url="$1" marker="$2" response attempt
@@ -24,9 +26,17 @@ oreums="$(curl --silent --show-error --fail "$base_url/api/v1/oreums?size=2")"
 [[ "$oreums" == *'"totalItems":100'* ]]
 [[ "$oreums" == *'"synthetic":true'* ]]
 
-challenge="$(curl --silent --show-error --fail \
+login="$(curl --silent --show-error --fail \
+  --cookie-jar "$cookie_jar" \
   -X POST \
-  -H 'X-Demo-User: starter' \
+  -H 'Content-Type: application/json' \
+  --data '{"provider":"DEMO","providerSubject":"starter"}' \
+  "$base_url/api/v1/auth/mock/login")"
+[[ "$login" == *'"userRef":"starter"'* ]]
+
+challenge="$(curl --silent --show-error --fail \
+  --cookie "$cookie_jar" \
+  -X POST \
   "$base_url/api/v1/oreums/$oreum_id/location-challenges")"
 nonce="$(printf '%s' "$challenge" | sed -n 's/.*"nonce":"\([^"]*\)".*/\1/p')"
 [[ -n "$nonce" ]]
@@ -37,8 +47,8 @@ payload="{\"nonce\":\"$nonce\",\"latitude\":33.250000,\"longitude\":126.250000,\
 
 decision="$(curl --silent --show-error --fail \
   -X POST \
+  --cookie "$cookie_jar" \
   -H 'Content-Type: application/json' \
-  -H 'X-Demo-User: starter' \
   -H "Idempotency-Key: $request_id" \
   --data "$payload" \
   "$base_url/api/v1/location-decisions")"
@@ -48,8 +58,8 @@ decision="$(curl --silent --show-error --fail \
 
 retry="$(curl --silent --show-error --fail \
   -X POST \
+  --cookie "$cookie_jar" \
   -H 'Content-Type: application/json' \
-  -H 'X-Demo-User: starter' \
   -H "Idempotency-Key: $request_id" \
   --data "$payload" \
   "$base_url/api/v1/location-decisions")"

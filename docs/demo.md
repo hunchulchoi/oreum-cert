@@ -1,6 +1,6 @@
 # 3분 MVP 시연·인수 가이드
 
-이 가이드는 합성 데이터와 데모 헤더를 사용하는 현재 MVP의 재현 절차입니다. GPS·사진·데모 계정의 성공 결과는 실제 현장 방문, 실사용자 인증 또는 OAuth 연동을 증명하지 않습니다.
+이 가이드는 합성 데이터와 명시적 DEMO 세션 로그인을 사용하는 현재 MVP의 재현 절차입니다. GPS·사진·데모 계정의 성공 결과는 실제 현장 방문, 실사용자 인증 또는 OAuth 연동을 증명하지 않습니다.
 
 ## 사전 확인
 
@@ -8,7 +8,7 @@
 2. 브라우저 위치 권한을 HTTPS 환경에서 허용합니다. 위치 권한을 줄 수 없는 환경에서는 위치 실패 안내만 시연합니다.
 3. JPEG·PNG·WebP 형식의 합성 또는 권리 확인된 샘플 사진 1장을 준비합니다. 실존 인물·연락처·원본 위치가 담긴 사진은 사용하지 않습니다.
 
-데모 API의 `X-Demo-User`, `X-Demo-Role` 헤더는 현재 구현을 재현하기 위한 임시 계약이며, 세션·OAuth·운영 권한 검증이 아닙니다.
+업무 API는 세션의 회원·역할만 사용합니다. 먼저 `/api/v1/auth/mock/login`으로 DEMO 세션을 만들고 쿠키를 후속 요청에 전달합니다.
 
 ## 사용자 흐름
 
@@ -24,8 +24,12 @@
 관리자 검토 큐는 데모 환경에서만 다음과 같이 조회합니다.
 
 ```bash
-curl --fail --show-error \
-  -H 'X-Demo-Role: admin' \
+curl --fail --show-error --cookie-jar /tmp/oreum-admin.cookie \
+  --request POST -H 'Content-Type: application/json' \
+  --data '{"provider":"DEMO","providerSubject":"admin"}' \
+  'https://oreum.devfor.link/api/v1/auth/mock/login'
+
+curl --fail --show-error --cookie /tmp/oreum-admin.cookie \
   'https://oreum.devfor.link/api/v1/admin/verifications?status=REVIEW_PENDING'
 ```
 
@@ -33,9 +37,8 @@ curl --fail --show-error \
 
 ```bash
 curl --fail --show-error --request POST \
+  --cookie /tmp/oreum-admin.cookie \
   -H 'Content-Type: application/json' \
-  -H 'X-Demo-Role: admin' \
-  -H 'X-Demo-User: admin' \
   --data '{"status":"APPROVED","reason":"합성 시연용 검토 승인"}' \
   'https://oreum.devfor.link/api/v1/admin/verifications/<verificationId>/decision'
 ```
@@ -56,7 +59,7 @@ curl --fail --show-error --request POST \
 ## 알려진 경계
 
 - 현장 QR, OCR, 실 OAuth, 실제 회원 이관, 결제·참가 코드·랭킹·완주 인증서는 현재 MVP 범위 밖입니다.
-- 데모 헤더는 신뢰할 수 있는 인증 수단이 아니므로 외부 공개 운영에 사용하지 않습니다.
+- DEMO 세션은 가상 로그인 전용이며 외부 공개 운영의 OAuth 인증을 대체하지 않습니다.
 - 합성 위치·사진 시연은 부정행위를 완전히 막는다는 보장이 아닙니다. 애매한 증거는 검토 대상으로 남깁니다.
 
 운영 기동·백업·복구는 [운영 런북](operations.md)을 따릅니다.

@@ -19,7 +19,7 @@
 - 관리자 오름·인증지점·회원 상태 API와 정적 OpenAPI 계약
 - `oreum.devfor.link` Traefik HTTPS 라우터
 
-데모 계정과 `X-Demo-User`/`X-Demo-Role` 헤더는 실제 로그인이나 운영 권한 체계가 아닙니다. OAuth와 실사용자 이관은 범위 밖입니다.
+업무 API의 주체와 권한은 세션에서만 읽습니다. `X-Demo-User`/`X-Demo-Role` 헤더는 더 이상 인증 수단이 아닙니다. MVP에서는 명시적 `/api/v1/auth/mock/login`의 DEMO 로그인만 제공하며, OAuth와 실사용자 이관은 범위 밖입니다.
 
 ## 실행
 

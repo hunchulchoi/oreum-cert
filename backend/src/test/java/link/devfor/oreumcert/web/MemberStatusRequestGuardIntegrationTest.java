@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.UUID;
 import link.devfor.oreumcert.member.Member;
 import link.devfor.oreumcert.member.MemberRepository;
+import link.devfor.oreumcert.member.MemberRole;
+import link.devfor.oreumcert.auth.AuthenticationService;
 import link.devfor.oreumcert.oreum.Oreum;
 import link.devfor.oreumcert.oreum.OreumRepository;
 import link.devfor.oreumcert.oreum.OreumStatus;
@@ -21,6 +23,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockHttpSession;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -71,7 +74,7 @@ class MemberStatusRequestGuardIntegrationTest {
     @DisplayName("정지 회원도 위치 챌린지를 발급받을 수 있다")
     void allowsSuspendedMemberOnLocationChallengeIssue() throws Exception {
         mockMvc.perform(post("/api/v1/oreums/{oreumId}/location-challenges", oreumId)
-                        .header("X-Demo-User", "suspended-user"))
+                        .session(session("suspended-user", MemberRole.MEMBER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nonce").isNotEmpty());
     }
@@ -80,7 +83,7 @@ class MemberStatusRequestGuardIntegrationTest {
     @DisplayName("정지 회원도 발급받은 챌린지로 위치 판정(decide)을 완료할 수 있다")
     void allowsSuspendedMemberToCompleteLocationDecision() throws Exception {
         var issued = mockMvc.perform(post("/api/v1/oreums/{oreumId}/location-challenges", oreumId)
-                        .header("X-Demo-User", "suspended-user"))
+                        .session(session("suspended-user", MemberRole.MEMBER)))
                 .andExpect(status().isOk())
                 .andReturn();
         var nonce = new ObjectMapper().readTree(issued.getResponse().getContentAsString())
@@ -96,7 +99,7 @@ class MemberStatusRequestGuardIntegrationTest {
                 """.formatted(nonce, Instant.now());
 
         mockMvc.perform(post("/api/v1/location-decisions")
-                        .header("X-Demo-User", "suspended-user")
+                        .session(session("suspended-user", MemberRole.MEMBER))
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
@@ -108,7 +111,7 @@ class MemberStatusRequestGuardIntegrationTest {
     @DisplayName("정지 회원이 인증 생성을 요청하면 403 FORBIDDEN과 MEMBER_SUSPENDED가 반환된다")
     void blocksSuspendedMemberOnVerificationCreation() throws Exception {
         mockMvc.perform(post("/api/v1/oreums/{oreumId}/verifications", oreumId)
-                        .header("X-Demo-User", "suspended-user")
+                        .session(session("suspended-user", MemberRole.MEMBER))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isForbidden())
@@ -119,7 +122,7 @@ class MemberStatusRequestGuardIntegrationTest {
     @DisplayName("정지 회원이 사진 업로드를 요청하면 403 FORBIDDEN과 MEMBER_SUSPENDED가 반환된다")
     void blocksSuspendedMemberOnPhotoUpload() throws Exception {
         mockMvc.perform(post("/api/v1/verifications/{verificationId}/photos", UUID.randomUUID())
-                        .header("X-Demo-User", "suspended-user")
+                        .session(session("suspended-user", MemberRole.MEMBER))
                         .contentType(MediaType.MULTIPART_FORM_DATA))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("MEMBER_SUSPENDED"));
@@ -136,21 +139,20 @@ class MemberStatusRequestGuardIntegrationTest {
 
         mockMvc.perform(get("/api/v1/verifications/{verificationId}/photos/{photoId}/access-link",
                         verificationId, photo.getId())
-                        .header("X-Demo-User", "suspended-user"))
+                        .session(session("suspended-user", MemberRole.MEMBER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.url").isNotEmpty());
     }
 
     @Test
-    @DisplayName("관리자(X-Demo-Role: admin)의 요청은 차단되지 않는다")
+    @DisplayName("ADMIN 세션의 요청은 정지 여부 검사 없이 통과한다")
     void adminReviewEndpointsAreNotBlocked() throws Exception {
         mockMvc.perform(get("/api/v1/admin/verifications")
-                        .header("X-Demo-Role", "admin")
-                        .header("X-Demo-User", "suspended-user"))
+                        .session(session("admin", MemberRole.ADMIN)))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/v1/admin/members")
-                        .header("X-Demo-Role", "admin"))
+                        .session(session("admin", MemberRole.ADMIN)))
                 .andExpect(status().isOk());
     }
 
@@ -158,7 +160,7 @@ class MemberStatusRequestGuardIntegrationTest {
     @DisplayName("관리자 회원 목록은 안전한 페이지 크기 범위를 벗어난 요청을 거절한다")
     void rejectsUnsafeMemberPageSize() throws Exception {
         mockMvc.perform(get("/api/v1/admin/members")
-                        .header("X-Demo-Role", "admin")
+                        .session(session("admin", MemberRole.ADMIN))
                         .param("size", "51"))
                 .andExpect(status().isBadRequest());
     }
@@ -167,8 +169,14 @@ class MemberStatusRequestGuardIntegrationTest {
     @DisplayName("활성 회원(starter)은 정상적으로 챌린지 발급을 요청할 수 있다")
     void allowsActiveMember() throws Exception {
         mockMvc.perform(post("/api/v1/oreums/{oreumId}/location-challenges", oreumId)
-                        .header("X-Demo-User", "starter"))
+                        .session(session("starter", MemberRole.MEMBER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nonce").isNotEmpty());
+    }
+    private static MockHttpSession session(String userRef, MemberRole role) {
+        var session = new MockHttpSession();
+        session.setAttribute(AuthenticationService.SESSION_USER_REF, userRef);
+        session.setAttribute(AuthenticationService.SESSION_ROLE, role.name());
+        return session;
     }
 }
