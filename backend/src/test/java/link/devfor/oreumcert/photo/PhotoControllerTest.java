@@ -1,6 +1,7 @@
 package link.devfor.oreumcert.photo;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import java.util.List;
 import java.util.UUID;
@@ -18,5 +19,17 @@ class PhotoControllerTest {
         ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", image);
         var file = new MockMultipartFile("files", "trail.png", "image/png", image.toByteArray());
         assertThat(controller.upload("starter", UUID.randomUUID(), List.of(file), 1).uploadedCount()).isEqualTo(1);
+    }
+
+    @Test
+    void rejectsAFileWhoseDeclaredTypeDoesNotMatchItsImageData() throws Exception {
+        var controller = new PhotoController(mock(PhotoUploadService.class));
+        var image = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", image);
+        var file = new MockMultipartFile("files", "trail.jpg", "image/jpeg", image.toByteArray());
+
+        assertThatThrownBy(() -> controller.upload("starter", UUID.randomUUID(), List.of(file), 1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("실제 파일 형식");
     }
 }

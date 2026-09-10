@@ -30,9 +30,11 @@ public class PhotoController {
         var batch = new java.util.ArrayList<PhotoUploadService.Upload>();
         var policy = new PhotoUploadPolicy();
         var sanitizer = new ImageSanitizer();
+        var contentTypes = new ImageContentTypeDetector();
         for (int index = 0; index < files.size(); index++) {
             var file = files.get(index);
             byte[] original = file.getBytes();
+            contentTypes.requireMatches(file.getContentType(), new ByteArrayInputStream(original));
             long pixels;
             try (var dimensions = new ByteArrayInputStream(original)) { pixels = ImageDimensions.pixels(dimensions); }
             var violations = policy.validate(files.size(), 1, file.getContentType(), file.getSize(), pixels);
