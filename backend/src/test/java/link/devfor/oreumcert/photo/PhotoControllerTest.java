@@ -3,6 +3,7 @@ package link.devfor.oreumcert.photo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.when;
 import link.devfor.oreumcert.verification.VerificationUploadAuthorization;
 import link.devfor.oreumcert.verification.VerificationWorkflowService;
@@ -27,6 +28,26 @@ class PhotoControllerTest {
         assertThat(controller.upload("starter", verificationId, List.of(file), 1).uploadedCount()).isEqualTo(1);
         org.mockito.Mockito.verify(workflow).transition(org.mockito.ArgumentMatchers.eq(verificationId),
                 org.mockito.ArgumentMatchers.eq(VerificationStatus.PROCESSING), org.mockito.ArgumentMatchers.eq("starter"),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void advancesStoredPhotosToReviewPendingInOrder() throws Exception {
+        var workflow = mock(VerificationWorkflowService.class);
+        var verificationId = UUID.randomUUID();
+        var controller = new PhotoController(mock(PhotoUploadService.class), mock(PhotoAccessService.class), mock(VerificationUploadAuthorization.class), workflow);
+        var image = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", image);
+        var file = new MockMultipartFile("files", "trail.png", "image/png", image.toByteArray());
+
+        controller.upload("starter", verificationId, List.of(file), 1);
+
+        var ordered = inOrder(workflow);
+        ordered.verify(workflow).transition(org.mockito.ArgumentMatchers.eq(verificationId),
+                org.mockito.ArgumentMatchers.eq(VerificationStatus.PROCESSING), org.mockito.ArgumentMatchers.eq("starter"),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.any());
+        ordered.verify(workflow).transition(org.mockito.ArgumentMatchers.eq(verificationId),
+                org.mockito.ArgumentMatchers.eq(VerificationStatus.REVIEW_PENDING), org.mockito.ArgumentMatchers.eq("starter"),
                 org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.any());
     }
 

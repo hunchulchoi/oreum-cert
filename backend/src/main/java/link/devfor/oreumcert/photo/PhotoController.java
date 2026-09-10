@@ -70,6 +70,7 @@ public class PhotoController {
         }
         uploads.uploadBatch(userRef, verificationId, batch, coverIndex, Instant.now());
         workflow.transition(verificationId, VerificationStatus.PROCESSING, userRef, null, Instant.now());
+        workflow.transition(verificationId, VerificationStatus.REVIEW_PENDING, userRef, null, Instant.now());
         return new UploadResponse(files.size());
     }
     public record UploadResponse(int uploadedCount) {}
