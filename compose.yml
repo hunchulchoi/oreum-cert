@@ -39,8 +39,10 @@ services:
       traefik.http.routers.oreum-cert.tls.certresolver: ${TRAEFIK_CERT_RESOLVER:-letsencrypt}
       traefik.http.services.oreum-cert.loadbalancer.server.port: "8080"
     networks:
-      - internal
-      - traefik
+      internal:
+        aliases:
+          - oreum-cert-backend
+      traefik: {}
 
   web:
     build:
