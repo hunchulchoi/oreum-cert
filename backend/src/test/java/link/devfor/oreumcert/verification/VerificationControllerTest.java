@@ -40,12 +40,12 @@ class VerificationControllerTest {
         var creation = mock(VerificationCreationService.class);
         var workflow = mock(VerificationWorkflowService.class);
         var record = VerificationRecord.create("starter", UUID.randomUUID(), Instant.EPOCH);
-        when(creation.create(any(), any(), any())).thenReturn(record);
+        when(creation.create(any(), any(), any(), any())).thenReturn(record);
         var controller = new VerificationController(creation, workflow, mock(VerificationRecordQueryService.class), mock(ProgressService.class));
 
-        assertThat(controller.create("starter", record.getId()).status()).isEqualTo(VerificationStatus.UPLOADED);
+        assertThat(controller.create("starter", record.getId(), null).status()).isEqualTo(VerificationStatus.UPLOADED);
         verify(creation).create(org.mockito.ArgumentMatchers.eq("starter"), org.mockito.ArgumentMatchers.eq(record.getId()),
-                org.mockito.ArgumentMatchers.any());
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test

@@ -44,8 +44,9 @@ public class VerificationController {
 
     @PostMapping("/oreums/{oreumId}/verifications")
     public CreationResponse create(@RequestHeader(value = "X-Demo-User", defaultValue = "starter") String userRef,
-                                   @PathVariable UUID oreumId) {
-        var record = creation.create(userRef, oreumId, Instant.now());
+                                   @PathVariable UUID oreumId,
+                                   @RequestBody(required = false) CreationRequest request) {
+        var record = creation.create(userRef, oreumId, request == null ? null : request.locationChallengeId(), Instant.now());
         return new CreationResponse(record.getId(), record.getStatus());
     }
 
@@ -60,4 +61,5 @@ public class VerificationController {
     public record TransitionRequest(@NotNull VerificationStatus status, @NotBlank String reason) {}
     public record TransitionResponse(VerificationStatus status) {}
     public record CreationResponse(UUID verificationId, VerificationStatus status) {}
+    public record CreationRequest(UUID locationChallengeId) {}
 }
