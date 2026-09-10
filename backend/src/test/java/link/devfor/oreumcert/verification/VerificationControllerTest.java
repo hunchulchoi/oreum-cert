@@ -14,6 +14,16 @@ import org.springframework.web.server.ResponseStatusException;
 
 class VerificationControllerTest {
     @Test
+    void returnsOnlyCurrentUsersVerificationSummaries() {
+        var query = mock(VerificationRecordQueryService.class);
+        when(query.mine("starter")).thenReturn(java.util.List.of());
+        var controller = new VerificationController(mock(VerificationCreationService.class), mock(VerificationWorkflowService.class), query);
+
+        assertThat(controller.mine("starter")).isEmpty();
+        verify(query).mine("starter");
+    }
+
+    @Test
     void createsUploadedVerificationForCurrentUser() {
         var creation = mock(VerificationCreationService.class);
         var workflow = mock(VerificationWorkflowService.class);
