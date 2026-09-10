@@ -84,6 +84,14 @@ class SessionActorIntegrationTest {
 
         mockMvc.perform(get("/api/v1/admin/verifications").session(session))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/oreums").session(session))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/members").session(session))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/verifications/{verificationId}/audit", UUID.randomUUID()).session(session))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/verifications/{verificationId}/photos", UUID.randomUUID()).session(session))
+                .andExpect(status().isForbidden());
     }
 
     @Test
