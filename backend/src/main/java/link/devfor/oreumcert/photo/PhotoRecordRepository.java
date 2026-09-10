@@ -7,4 +7,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PhotoRecordRepository extends JpaRepository<PhotoRecord, UUID> {
     List<PhotoRecord> findByExpiresAtBefore(Instant instant);
+    List<PhotoRecord> findByVerificationIdOrderByUploadedAtAsc(UUID verificationId);
 }
