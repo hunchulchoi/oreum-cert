@@ -1,5 +1,6 @@
 package link.devfor.oreumcert.auth;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -51,6 +52,33 @@ class AuthenticationControllerIntegrationTest {
                 .andExpect(status().isOk());
 
         mockMvc.perform(delete("/api/v1/me").session(session)).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/me/profile").session(session)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void repeatedDemoProviderSubjectResolvesToOneMemberInsteadOfCreatingDuplicates() throws Exception {
+        var firstSession = new MockHttpSession();
+        var secondSession = new MockHttpSession();
+        var request = "{\"provider\":\"DEMO\",\"providerSubject\":\"repeatable-provider-subject\"}";
+
+        var firstLogin = mockMvc.perform(post("/api/v1/auth/mock/login").session(firstSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var secondLogin = mockMvc.perform(post("/api/v1/auth/mock/login").session(secondSession)
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(secondLogin).isEqualTo(firstLogin);
+    }
+
+    @Test
+    void rejectsUnconfiguredOAuthProviderWithoutAuthenticatingTheSession() throws Exception {
+        var session = new MockHttpSession();
+
+        mockMvc.perform(post("/api/v1/auth/mock/login").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"provider\":\"KAKAO\",\"providerSubject\":\"unconfigured\"}"))
+                .andExpect(status().isNotImplemented());
         mockMvc.perform(get("/api/v1/me/profile").session(session)).andExpect(status().isUnauthorized());
     }
 }
