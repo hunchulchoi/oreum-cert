@@ -16,8 +16,10 @@ public class PhotoUploadService {
         this.storage = storage;
     }
 
-    public void record(String userRef, UUID verificationId, String objectKey, String contentType, long sizeBytes, Instant uploadedAt) {
-        records.save(PhotoRecord.create(userRef, verificationId, objectKey, contentType, sizeBytes, uploadedAt));
+    public PhotoRecord record(String userRef, UUID verificationId, String objectKey, String contentType, long sizeBytes, Instant uploadedAt) {
+        var photo = PhotoRecord.create(userRef, verificationId, objectKey, contentType, sizeBytes, uploadedAt);
+        records.save(photo);
+        return photo;
     }
 
     public void upload(String userRef, UUID verificationId, String objectKey, String contentType,
@@ -41,6 +43,7 @@ public class PhotoUploadService {
             if (!violations.isEmpty()) throw new IllegalArgumentException(String.join(" ", violations));
         }
         var attemptedObjectKeys = new java.util.ArrayList<String>();
+        var persistedRecords = new java.util.ArrayList<PhotoRecord>();
         try {
             for (var upload : uploads) {
                 attemptedObjectKeys.add(upload.objectKey());
@@ -50,11 +53,14 @@ public class PhotoUploadService {
                     storage.put(upload.thumbnail().objectKey(), "image/png", upload.thumbnail().bytes().length,
                             new java.io.ByteArrayInputStream(upload.thumbnail().bytes()));
                 }
-                record(userRef, verificationId, upload.objectKey(), upload.contentType(), upload.sizeBytes(), uploadedAt);
+                persistedRecords.add(record(userRef, verificationId, upload.objectKey(), upload.contentType(), upload.sizeBytes(), uploadedAt));
             }
         } catch (RuntimeException exception) {
             for (var objectKey : attemptedObjectKeys) {
                 try { storage.delete(objectKey); } catch (RuntimeException ignored) { }
+            }
+            for (var photo : persistedRecords) {
+                try { records.delete(photo); } catch (RuntimeException ignored) { }
             }
             throw exception;
         }

@@ -77,6 +77,24 @@ class PhotoUploadServiceTest {
     }
 
     @Test
+    void removesPersistedMetadataWhenALaterBatchObjectStorageOperationFails() {
+        var records = mock(PhotoRecordRepository.class);
+        var storage = mock(MinioPrivatePhotoStorage.class);
+        var service = new PhotoUploadService(records, storage);
+        var first = new PhotoUploadService.Upload("private/verifications/a/01.jpg", "image/jpeg", 1, 1,
+                new ByteArrayInputStream(new byte[] {1}));
+        var second = new PhotoUploadService.Upload("private/verifications/a/02.jpg", "image/jpeg", 1, 1,
+                new ByteArrayInputStream(new byte[] {1}));
+        doThrow(new IllegalStateException("minio unavailable")).when(storage)
+                .put(org.mockito.ArgumentMatchers.eq(second.objectKey()), any(), anyLong(), any());
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.uploadBatch("starter", UUID.randomUUID(),
+                List.of(first, second), 1, Instant.EPOCH)).isInstanceOf(IllegalStateException.class);
+
+        verify(records).delete(org.mockito.ArgumentMatchers.argThat(photo -> first.objectKey().equals(photo.getObjectKey())));
+    }
+
+    @Test
     void storesThumbnailBeforePersistingPhotoMetadata() {
         var records = mock(PhotoRecordRepository.class);
         var storage = mock(MinioPrivatePhotoStorage.class);
