@@ -27,6 +27,20 @@ public class PhotoUploadService {
         return photo;
     }
 
+    public int existingBatchCountIfEquivalent(UUID verificationId, List<String> requestedContentHashes) {
+        var existing = records.findByVerificationIdOrderByUploadedAtAsc(verificationId);
+        if (existing.isEmpty()) return 0;
+        if (existing.stream().anyMatch(photo -> photo.getContentHash() == null)) {
+            throw new PhotoUploadConflictException();
+        }
+        var existingHashes = existing.stream().map(PhotoRecord::getContentHash).sorted().toList();
+        var requestedHashes = requestedContentHashes.stream().sorted().toList();
+        if (!existingHashes.equals(requestedHashes)) {
+            throw new PhotoUploadConflictException();
+        }
+        return existing.size();
+    }
+
     public void upload(String userRef, UUID verificationId, String objectKey, String contentType,
                        long sizeBytes, InputStream stream, Instant uploadedAt) {
         storage.put(objectKey, contentType, sizeBytes, stream);

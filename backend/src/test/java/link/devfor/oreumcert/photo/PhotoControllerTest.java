@@ -59,6 +59,27 @@ class PhotoControllerTest {
     }
 
     @Test
+    void returnsTheOriginalCountWithoutReuploadingAnEquivalentBatch() throws Exception {
+        var uploads = mock(PhotoUploadService.class);
+        var workflow = mock(VerificationWorkflowService.class);
+        var verificationId = UUID.randomUUID();
+        when(uploads.existingBatchCountIfEquivalent(org.mockito.ArgumentMatchers.eq(verificationId),
+                org.mockito.ArgumentMatchers.anyList())).thenReturn(1);
+        var controller = new PhotoController(uploads, mock(PhotoAccessService.class),
+                mock(VerificationUploadAuthorization.class), workflow);
+        var image = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", image);
+        var file = new MockMultipartFile("files", "trail.png", "image/png", image.toByteArray());
+
+        assertThat(controller.upload("starter", verificationId, List.of(file), 1).uploadedCount()).isEqualTo(1);
+
+        org.mockito.Mockito.verify(uploads, org.mockito.Mockito.never()).uploadBatch(
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.verifyNoInteractions(workflow);
+    }
+
+    @Test
     void rejectsAFileWhoseDeclaredTypeDoesNotMatchItsImageData() throws Exception {
         var controller = new PhotoController(mock(PhotoUploadService.class), mock(PhotoAccessService.class), mock(VerificationUploadAuthorization.class), mock(VerificationWorkflowService.class));
         var image = new ByteArrayOutputStream();

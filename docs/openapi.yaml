@@ -84,6 +84,37 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '410': { $ref: '#/components/responses/Problem' }
+  /verifications/{verificationId}/photos:
+    post:
+      operationId: uploadVerificationPhotos
+      summary: Upload one private photo batch for a verification
+      description: An equivalent retry (same original-file SHA-256 set) returns the original count without storing or transitioning again. A different second batch returns 409.
+      parameters:
+        - $ref: '#/components/parameters/DemoUser'
+        - $ref: '#/components/parameters/VerificationId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [files, coverIndex]
+              properties:
+                files:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items: { type: string, format: binary }
+                coverIndex: { type: integer, minimum: 1, maximum: 10 }
+      responses:
+        '201':
+          description: Private photo batch was stored and moved to review pending.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhotoUploadResponse' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /admin/verifications:
     get:
       operationId: listVerificationReviewQueue
@@ -294,6 +325,11 @@ components:
       properties:
         detected: { type: boolean }
         matchedPhotoCount: { type: integer, format: int64, minimum: 0 }
+    PhotoUploadResponse:
+      type: object
+      required: [uploadedCount]
+      properties:
+        uploadedCount: { type: integer, minimum: 1, maximum: 10 }
     VerificationDecisionRequest:
       type: object
       required: [status, reason]

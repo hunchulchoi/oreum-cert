@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.when;
 import java.io.ByteArrayInputStream;
 import java.time.Instant;
 import java.util.UUID;
@@ -13,6 +14,34 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class PhotoUploadServiceTest {
+    @Test
+    void returnsExistingUploadCountWhenRetryHasTheSameContentHashes() {
+        var records = mock(PhotoRecordRepository.class);
+        var verificationId = UUID.randomUUID();
+        when(records.findByVerificationIdOrderByUploadedAtAsc(verificationId)).thenReturn(List.of(
+                PhotoRecord.create("starter", verificationId, "private/a.webp", "image/webp", 1, "b".repeat(64), Instant.EPOCH),
+                PhotoRecord.create("starter", verificationId, "private/b.webp", "image/webp", 1, "a".repeat(64), Instant.EPOCH)
+        ));
+
+        var count = new PhotoUploadService(records, mock(MinioPrivatePhotoStorage.class))
+                .existingBatchCountIfEquivalent(verificationId, List.of("a".repeat(64), "b".repeat(64)));
+
+        org.assertj.core.api.Assertions.assertThat(count).isEqualTo(2);
+    }
+
+    @Test
+    void rejectsASecondPhotoBatchWithDifferentContent() {
+        var records = mock(PhotoRecordRepository.class);
+        var verificationId = UUID.randomUUID();
+        when(records.findByVerificationIdOrderByUploadedAtAsc(verificationId)).thenReturn(List.of(
+                PhotoRecord.create("starter", verificationId, "private/a.webp", "image/webp", 1, "a".repeat(64), Instant.EPOCH)
+        ));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new PhotoUploadService(records, mock(MinioPrivatePhotoStorage.class))
+                        .existingBatchCountIfEquivalent(verificationId, List.of("b".repeat(64))))
+                .isInstanceOf(PhotoUploadConflictException.class);
+    }
+
     @Test
     void persistsMetadataAfterPrivateObjectIsStored() {
         var records = mock(PhotoRecordRepository.class);

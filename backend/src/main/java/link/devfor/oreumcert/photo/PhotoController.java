@@ -76,6 +76,9 @@ public class PhotoController {
                     new ByteArrayInputStream(sanitized.bytes()),
                     new PhotoUploadService.Thumbnail(ThumbnailObjectKey.fromPhotoObjectKey(key), thumbnail), contentHash));
         }
+        int existingBatchCount = uploads.existingBatchCountIfEquivalent(verificationId,
+                batch.stream().map(PhotoUploadService.Upload::contentHash).toList());
+        if (existingBatchCount > 0) return new UploadResponse(existingBatchCount);
         uploads.uploadBatch(userRef, verificationId, batch, coverIndex, Instant.now());
         workflow.transition(verificationId, VerificationStatus.PROCESSING, userRef, null, Instant.now());
         workflow.transition(verificationId, VerificationStatus.REVIEW_PENDING, userRef, null, Instant.now());
