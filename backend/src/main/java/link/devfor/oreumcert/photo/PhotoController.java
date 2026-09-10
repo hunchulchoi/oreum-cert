@@ -1,5 +1,6 @@
 package link.devfor.oreumcert.photo;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
@@ -27,12 +28,20 @@ public class PhotoController {
                                  @PathVariable UUID verificationId, @RequestPart List<MultipartFile> files,
                                  @RequestParam int coverIndex) throws IOException {
         var batch = new java.util.ArrayList<PhotoUploadService.Upload>();
+        var policy = new PhotoUploadPolicy();
+        var sanitizer = new ImageSanitizer();
         for (int index = 0; index < files.size(); index++) {
             var file = files.get(index);
-            String key = PrivatePhotoObjectKey.create(userRef, verificationId, index + 1, file.getOriginalFilename());
+            byte[] original = file.getBytes();
             long pixels;
-            try (var dimensions = file.getInputStream()) { pixels = ImageDimensions.pixels(dimensions); }
-            batch.add(new PhotoUploadService.Upload(key, file.getContentType(), file.getSize(), pixels, file.getInputStream()));
+            try (var dimensions = new ByteArrayInputStream(original)) { pixels = ImageDimensions.pixels(dimensions); }
+            var violations = policy.validate(files.size(), 1, file.getContentType(), file.getSize(), pixels);
+            if (!violations.isEmpty()) throw new IllegalArgumentException(String.join(" ", violations));
+            var sanitized = sanitizer.sanitize(new ByteArrayInputStream(original), file.getContentType());
+            String key = PrivatePhotoObjectKey.create(userRef, verificationId, index + 1,
+                    "upload." + ImageSanitizer.extensionFor(sanitized.contentType()));
+            batch.add(new PhotoUploadService.Upload(key, sanitized.contentType(), sanitized.bytes().length, pixels,
+                    new ByteArrayInputStream(sanitized.bytes())));
         }
         uploads.uploadBatch(userRef, verificationId, batch, coverIndex, Instant.now());
         return new UploadResponse(files.size());
