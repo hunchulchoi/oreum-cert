@@ -12,6 +12,63 @@ servers:
   - url: http://localhost:8080/api/v1
 security: []
 paths:
+  /auth/mock/login:
+    post:
+      operationId: mockLogin
+      summary: Start an explicitly mock DEMO session
+      description: This endpoint is for MVP demonstration only. KAKAO and NAVER provider adapters are deliberately unavailable until developer credentials and callback allowlists are supplied.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MockLoginRequest' }
+      responses:
+        '200':
+          description: Session established through the mock provider.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '501': { $ref: '#/components/responses/Problem' }
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: End the current session
+      responses:
+        '204': { description: Session ended }
+  /me/profile:
+    get:
+      operationId: getMyProfile
+      summary: Read only the current session member's profile
+      responses:
+        '200':
+          description: Current member profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfileResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+    patch:
+      operationId: updateMyProfile
+      summary: Update only the current session member's display name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileUpdateRequest' }
+      responses:
+        '200':
+          description: Updated current member profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfileResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+  /me:
+    delete:
+      operationId: withdrawMyAccount
+      summary: Withdraw the current session member and revoke the session
+      responses:
+        '204': { description: Account withdrawn and session revoked }
+        '401': { $ref: '#/components/responses/Problem' }
   /oreums:
     get:
       operationId: listOreums
@@ -247,6 +304,34 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    MockLoginRequest:
+      type: object
+      required: [provider, providerSubject]
+      properties:
+        provider:
+          type: string
+          enum: [DEMO, KAKAO, NAVER]
+          description: Only DEMO is active in this MVP; KAKAO/NAVER return 501 until their OAuth integration is configured.
+        providerSubject: { type: string, minLength: 1, maxLength: 255 }
+    LoginResponse:
+      type: object
+      required: [userRef, role, demo]
+      properties:
+        userRef: { type: string }
+        role: { type: string, enum: [MEMBER, ADMIN] }
+        demo: { type: boolean, enum: [true] }
+    ProfileUpdateRequest:
+      type: object
+      required: [displayName]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 100 }
+    ProfileResponse:
+      type: object
+      required: [userRef, role]
+      properties:
+        userRef: { type: string }
+        role: { type: string, enum: [MEMBER, ADMIN] }
+        displayName: { type: string, nullable: true }
     OreumSummary:
       type: object
       required: [id, slug, name, region, difficulty, theme, summary, altitudeMeters, synthetic]

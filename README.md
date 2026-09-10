@@ -32,6 +32,10 @@ docker compose up --build
 - API 문서: `https://oreum.devfor.link/docs`
 - 상태 확인: `https://oreum.devfor.link/actuator/health`
 - 정적 계약: [`docs/openapi.yaml`](docs/openapi.yaml)
+
+## 인증 MVP 범위
+
+`/api/v1/auth/mock/login`은 **DEMO 전용 가상 로그인**입니다. 카카오·네이버 계정의 내부 회원 매핑 테이블과 세션·프로필·로그아웃·탈퇴 흐름은 준비되어 있지만, 개발자 앱 키와 콜백 허용 목록이 제공되기 전에는 KAKAO/NAVER 로그인을 `501 Not Implemented`로 명시적으로 거절합니다. 실연동 완료로 간주하지 않습니다.
 - ERD: [`docs/erd.md`](docs/erd.md)
 - 실행·백업·복구 런북: [`docs/operations.md`](docs/operations.md)
 - 3분 시연·인수 가이드: [`docs/demo.md`](docs/demo.md)

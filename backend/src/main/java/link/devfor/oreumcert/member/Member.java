@@ -19,11 +19,21 @@ public class Member {
     @Column(name = "status", length = 30, nullable = false)
     private MemberStatus status = MemberStatus.ACTIVE;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", length = 30, nullable = false)
+    private MemberRole role = MemberRole.MEMBER;
+
+    @Column(name = "display_name", length = 100)
+    private String displayName;
+
     @Column(name = "suspension_reason")
     private String suspensionReason;
 
     @Column(name = "suspended_at")
     private Instant suspendedAt;
+
+    @Column(name = "withdrawn_at")
+    private Instant withdrawnAt;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
@@ -52,6 +62,12 @@ public class Member {
         return new Member(userRef, MemberStatus.SUSPENDED, reason, now);
     }
 
+    public static Member administrator(String userRef, Instant now) {
+        var member = active(userRef, now);
+        member.role = MemberRole.ADMIN;
+        return member;
+    }
+
     public void suspend(String reason, Instant now) {
         this.status = MemberStatus.SUSPENDED;
         this.suspensionReason = reason;
@@ -66,9 +82,22 @@ public class Member {
         this.updatedAt = now;
     }
 
+    public void updateDisplayName(String displayName, Instant now) {
+        this.displayName = displayName;
+        this.updatedAt = now;
+    }
+
+    public void withdraw(Instant now) {
+        this.status = MemberStatus.WITHDRAWN;
+        this.withdrawnAt = now;
+        this.updatedAt = now;
+    }
+
     public boolean isSuspended() {
         return status == MemberStatus.SUSPENDED;
     }
+
+    public boolean isWithdrawn() { return status == MemberStatus.WITHDRAWN; }
 
     public String getUserRef() {
         return userRef;
@@ -77,6 +106,10 @@ public class Member {
     public MemberStatus getStatus() {
         return status;
     }
+
+    public MemberRole getRole() { return role; }
+    public String getDisplayName() { return displayName; }
+    public Instant getWithdrawnAt() { return withdrawnAt; }
 
     public String getSuspensionReason() {
         return suspensionReason;
