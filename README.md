@@ -32,6 +32,7 @@ docker compose up --build
 - 상태 확인: `https://oreum.devfor.link/actuator/health`
 - 정적 계약: [`docs/openapi.yaml`](docs/openapi.yaml)
 - ERD: [`docs/erd.md`](docs/erd.md)
+- 실행·백업·복구 런북: [`docs/operations.md`](docs/operations.md)
 
 Compose는 이 호스트의 외부 Docker 네트워크 `traefik_default`를 사용합니다. 다른 환경에서는 `TRAEFIK_NETWORK`로 지정합니다.
 
