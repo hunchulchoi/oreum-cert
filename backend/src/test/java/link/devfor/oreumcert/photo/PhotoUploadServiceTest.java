@@ -3,6 +3,8 @@ package link.devfor.oreumcert.photo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.anyLong;
+import java.io.ByteArrayInputStream;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -14,6 +16,17 @@ class PhotoUploadServiceTest {
         var storage = mock(MinioPrivatePhotoStorage.class);
         var service = new PhotoUploadService(records, storage);
         service.record("starter", UUID.randomUUID(), "private/verifications/a/01.jpg", "image/jpeg", 5, Instant.EPOCH);
+        verify(records).save(any(PhotoRecord.class));
+    }
+
+    @Test
+    void storesPrivateObjectBeforePersistingMetadata() {
+        var records = mock(PhotoRecordRepository.class);
+        var storage = mock(MinioPrivatePhotoStorage.class);
+        var service = new PhotoUploadService(records, storage);
+        service.upload("starter", UUID.randomUUID(), "private/verifications/a/01.jpg", "image/jpeg", 3,
+                new ByteArrayInputStream(new byte[] {1, 2, 3}), Instant.EPOCH);
+        verify(storage).put(any(), any(), anyLong(), any());
         verify(records).save(any(PhotoRecord.class));
     }
 }
