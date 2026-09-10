@@ -42,6 +42,13 @@ public class PhotoController {
         return new AccessLinkResponse(access.link(photoId, verificationId, userRef, "admin".equals(role)));
     }
 
+    @GetMapping("/{photoId}/thumbnail-access-link")
+    public AccessLinkResponse thumbnailAccessLink(@RequestHeader(value = "X-Demo-User", defaultValue = "starter") String userRef,
+                                                  @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
+                                                  @PathVariable UUID verificationId, @PathVariable UUID photoId) {
+        return new AccessLinkResponse(access.thumbnailLink(photoId, verificationId, userRef, "admin".equals(role)));
+    }
+
     @PostMapping(consumes = "multipart/form-data")
     @ResponseStatus(HttpStatus.CREATED)
     public UploadResponse upload(@RequestHeader(value = "X-Demo-User", defaultValue = "starter") String userRef,

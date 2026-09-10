@@ -22,4 +22,12 @@ public class PhotoAccessService {
         }
         return storage.readUrl(photo.getObjectKey(), LINK_EXPIRY);
     }
+
+    public String thumbnailLink(UUID photoId, UUID verificationId, String requestingUser, boolean administrator) {
+        var photo = records.findById(photoId).orElseThrow(PhotoAccessDeniedException::new);
+        if (!photo.getVerificationId().equals(verificationId) || (!administrator && !photo.getUserRef().equals(requestingUser))) {
+            throw new PhotoAccessDeniedException();
+        }
+        return storage.readUrl(ThumbnailObjectKey.fromPhotoObjectKey(photo.getObjectKey()), LINK_EXPIRY);
+    }
 }

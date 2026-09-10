@@ -74,4 +74,16 @@ class PhotoControllerTest {
         assertThat(controller.accessLink("starter", "member", verificationId, photoId).url())
                 .isEqualTo("https://storage.example/signed");
     }
+
+    @Test
+    void returnsPrivateThumbnailAccessLinkFromAccessService() {
+        var access = mock(PhotoAccessService.class);
+        var verificationId = UUID.randomUUID();
+        var photoId = UUID.randomUUID();
+        when(access.thumbnailLink(photoId, verificationId, "starter", false)).thenReturn("https://storage.example/thumbnail-signed");
+        var controller = new PhotoController(mock(PhotoUploadService.class), access, mock(VerificationUploadAuthorization.class), mock(VerificationWorkflowService.class));
+
+        assertThat(controller.thumbnailAccessLink("starter", "member", verificationId, photoId).url())
+                .isEqualTo("https://storage.example/thumbnail-signed");
+    }
 }

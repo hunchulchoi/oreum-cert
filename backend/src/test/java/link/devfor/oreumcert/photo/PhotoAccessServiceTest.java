@@ -48,4 +48,18 @@ class PhotoAccessServiceTest {
 
         org.mockito.Mockito.verify(storage).readUrl(any(), org.mockito.ArgumentMatchers.eq(Duration.ofSeconds(120)));
     }
+
+    @Test
+    void issuesThumbnailLinkOnlyToThePhotoOwner() {
+        var records = mock(PhotoRecordRepository.class);
+        var storage = mock(MinioPrivatePhotoStorage.class);
+        var photo = PhotoRecord.create("starter", UUID.randomUUID(), "private/verifications/a/01.jpg", "image/jpeg", 1, Instant.EPOCH);
+        when(records.findById(photo.getId())).thenReturn(Optional.of(photo));
+        when(storage.readUrl(any(), any())).thenReturn("https://storage.example/thumbnail-signed");
+
+        assertThat(new PhotoAccessService(records, storage).thumbnailLink(photo.getId(), photo.getVerificationId(), "starter", false))
+                .isEqualTo("https://storage.example/thumbnail-signed");
+        org.mockito.Mockito.verify(storage).readUrl(org.mockito.ArgumentMatchers.eq("private/verifications/a/01.thumb.png"),
+                org.mockito.ArgumentMatchers.eq(Duration.ofSeconds(120)));
+    }
 }
