@@ -41,4 +41,6 @@ public class VerificationRecord {
     public UUID getId() { return id; }
     public String getUserRef() { return userRef; }
     public String getLastReason() { return lastReason; }
+    public UUID getOreumId() { return oreumId; }
+    public Instant getUpdatedAt() { return updatedAt; }
 }

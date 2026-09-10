@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 public interface VerificationRecordRepository extends JpaRepository<VerificationRecord, UUID> {
     List<VerificationRecord> findByUserRefAndOreumIdAndStatusIn(String userRef, UUID oreumId, Collection<VerificationStatus> statuses);
     List<VerificationRecord> findByUserRefOrderByUpdatedAtDesc(String userRef);
+    List<VerificationRecord> findByStatusOrderByUpdatedAtAsc(VerificationStatus status);
     @Query("select distinct verification.oreumId from VerificationRecord verification where verification.userRef = :userRef and verification.status = :status")
     List<UUID> findDistinctOreumIdsByUserRefAndStatus(String userRef, VerificationStatus status);
 }
