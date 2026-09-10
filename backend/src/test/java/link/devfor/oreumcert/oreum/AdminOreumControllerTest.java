@@ -2,6 +2,8 @@ package link.devfor.oreumcert.oreum;
 
 import java.util.List;
 import java.util.UUID;
+import link.devfor.oreumcert.auth.CurrentActor;
+import link.devfor.oreumcert.member.MemberRole;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
@@ -31,7 +33,7 @@ class AdminOreumControllerTest {
         when(service.list(eq(null), any())).thenReturn(page);
 
         var controller = new AdminOreumController(service);
-        var result = controller.list("admin", null, 0, 20);
+        var result = controller.list(admin(), null, 0, 20);
 
         assertThat(result.items()).containsExactly(item);
         assertThat(result.totalItems()).isEqualTo(1);
@@ -42,7 +44,7 @@ class AdminOreumControllerTest {
     void refusesListToMembers() {
         var controller = new AdminOreumController(mock(AdminOreumService.class));
 
-        assertThatThrownBy(() -> controller.list("member", null, 0, 20))
+        assertThatThrownBy(() -> controller.list(member(), null, 0, 20))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
     }
@@ -62,7 +64,7 @@ class AdminOreumControllerTest {
         when(service.detail(oreumId)).thenReturn(detail);
 
         var controller = new AdminOreumController(service);
-        var response = controller.detail("admin", oreumId);
+        var response = controller.detail(admin(), oreumId);
 
         assertThat(response.id()).isEqualTo(oreumId);
         assertThat(response.verificationPoint().latitude()).isEqualTo(33.5234);
@@ -84,7 +86,7 @@ class AdminOreumControllerTest {
         when(service.create(any())).thenReturn(detail);
 
         var controller = new AdminOreumController(service);
-        var response = controller.create("admin", request);
+        var response = controller.create(admin(), request);
 
         assertThat(response.slug()).isEqualTo("darangshi");
         verify(service).create(any());
@@ -98,7 +100,7 @@ class AdminOreumControllerTest {
         var request = new AdminOreumController.StatusChangeRequest(OreumStatus.RETIRED);
 
         var controller = new AdminOreumController(service);
-        controller.changeStatus("admin", oreumId, request);
+        controller.changeStatus(admin(), oreumId, request);
 
         verify(service).changeStatus(oreumId, OreumStatus.RETIRED);
     }
@@ -110,8 +112,10 @@ class AdminOreumControllerTest {
         UUID oreumId = UUID.randomUUID();
 
         var controller = new AdminOreumController(service);
-        controller.delete("admin", oreumId);
+        controller.delete(admin(), oreumId);
 
         verify(service).delete(oreumId);
     }
+    private static CurrentActor admin() { return new CurrentActor("admin", MemberRole.ADMIN, false); }
+    private static CurrentActor member() { return new CurrentActor("starter", MemberRole.MEMBER, false); }
 }

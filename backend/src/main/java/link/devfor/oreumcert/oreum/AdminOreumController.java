@@ -11,6 +11,8 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
+import link.devfor.oreumcert.auth.CurrentActor;
+import link.devfor.oreumcert.auth.CurrentActorArgument;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -21,7 +23,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,68 +39,68 @@ public class AdminOreumController {
 
     @GetMapping
     public OreumPage list(
-            @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
+            @CurrentActorArgument CurrentActor actor,
             @RequestParam(required = false) OreumStatus status,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
-        requireAdmin(role);
+        requireAdmin(actor);
         var result = oreums.list(status, PageRequest.of(page, size, Sort.by("name")));
         return new OreumPage(result.getContent(), page, size, result.getTotalElements(), result.getTotalPages());
     }
 
     @GetMapping("/{oreumId}")
     public AdminOreumService.AdminOreumDetail detail(
-            @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
+            @CurrentActorArgument CurrentActor actor,
             @PathVariable UUID oreumId) {
-        requireAdmin(role);
+        requireAdmin(actor);
         return oreums.detail(oreumId);
     }
 
     @PostMapping
     public AdminOreumService.AdminOreumDetail create(
-            @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
+            @CurrentActorArgument CurrentActor actor,
             @Valid @RequestBody CreateRequest request) {
-        requireAdmin(role);
+        requireAdmin(actor);
         return oreums.create(request.toCommand());
     }
 
     @PutMapping("/{oreumId}")
     public AdminOreumService.AdminOreumDetail updateMetadata(
-            @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
+            @CurrentActorArgument CurrentActor actor,
             @PathVariable UUID oreumId,
             @Valid @RequestBody UpdateRequest request) {
-        requireAdmin(role);
+        requireAdmin(actor);
         return oreums.updateMetadata(oreumId, request.toCommand());
     }
 
     @PutMapping("/{oreumId}/verification-point")
     public AdminOreumService.AdminVerificationPointView updateVerificationPoint(
-            @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
+            @CurrentActorArgument CurrentActor actor,
             @PathVariable UUID oreumId,
             @Valid @RequestBody VerificationPointRequest request) {
-        requireAdmin(role);
+        requireAdmin(actor);
         return oreums.updateVerificationPoint(oreumId, request.toCommand());
     }
 
     @PatchMapping("/{oreumId}/status")
     public void changeStatus(
-            @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
+            @CurrentActorArgument CurrentActor actor,
             @PathVariable UUID oreumId,
             @Valid @RequestBody StatusChangeRequest request) {
-        requireAdmin(role);
+        requireAdmin(actor);
         oreums.changeStatus(oreumId, request.status());
     }
 
     @DeleteMapping("/{oreumId}")
     public void delete(
-            @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
+            @CurrentActorArgument CurrentActor actor,
             @PathVariable UUID oreumId) {
-        requireAdmin(role);
+        requireAdmin(actor);
         oreums.delete(oreumId);
     }
 
-    private static void requireAdmin(String role) {
-        if (!"admin".equals(role)) {
+    private static void requireAdmin(CurrentActor actor) {
+        if (!actor.isAdmin()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자만 오름을 관리할 수 있습니다.");
         }
     }
