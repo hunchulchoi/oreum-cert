@@ -1,0 +1,146 @@
+package link.devfor.oreumcert.web;
+
+import java.time.Instant;
+import java.util.UUID;
+import link.devfor.oreumcert.member.Member;
+import link.devfor.oreumcert.member.MemberRepository;
+import link.devfor.oreumcert.oreum.Oreum;
+import link.devfor.oreumcert.oreum.OreumRepository;
+import link.devfor.oreumcert.oreum.OreumStatus;
+import link.devfor.oreumcert.oreum.VerificationPoint;
+import link.devfor.oreumcert.oreum.VerificationPointRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class MemberStatusRequestGuardIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private MemberRepository memberRepository;
+
+    @Autowired
+    private OreumRepository oreumRepository;
+
+    @Autowired
+    private VerificationPointRepository pointRepository;
+
+    private UUID oreumId;
+
+    @BeforeEach
+    void setUp() {
+        memberRepository.deleteAll();
+        memberRepository.save(Member.active("starter", Instant.now()));
+        memberRepository.save(Member.suspended("suspended-user", "테스트 사유: 위치 부정 조작", Instant.now()));
+
+        var id = UUID.randomUUID();
+        var oreum = oreumRepository.save(new Oreum(
+                id, "darangshi-test", "다랑쉬오름", "구좌읍", "중급", "분화구",
+                "요약", 382, 1, true, OreumStatus.ACTIVE
+        ));
+        oreumId = oreum.getId();
+        pointRepository.save(VerificationPoint.create(
+                UUID.randomUUID(), oreum, "정상 표석", 33.52, 126.83, 100, 1
+        ));
+    }
+
+    @Test
+    @DisplayName("정지 회원도 위치 챌린지를 발급받을 수 있다")
+    void allowsSuspendedMemberOnLocationChallengeIssue() throws Exception {
+        mockMvc.perform(post("/api/v1/oreums/{oreumId}/location-challenges", oreumId)
+                        .header("X-Demo-User", "suspended-user"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nonce").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("정지 회원도 위치 판정(decide)을 요청할 수 있다")
+    void allowsSuspendedMemberOnLocationDecision() throws Exception {
+        var body = """
+                {
+                    "nonce": "test-nonce",
+                    "latitude": 33.52,
+                    "longitude": 126.83,
+                    "accuracyMeters": 10.0,
+                    "measuredAt": "%s"
+                }
+                """.formatted(Instant.now());
+
+        mockMvc.perform(post("/api/v1/location-decisions")
+                        .header("X-Demo-User", "suspended-user")
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("정지 회원이 인증 생성을 요청하면 403 FORBIDDEN과 MEMBER_SUSPENDED가 반환된다")
+    void blocksSuspendedMemberOnVerificationCreation() throws Exception {
+        mockMvc.perform(post("/api/v1/oreums/{oreumId}/verifications", oreumId)
+                        .header("X-Demo-User", "suspended-user")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MEMBER_SUSPENDED"));
+    }
+
+    @Test
+    @DisplayName("정지 회원이 사진 업로드를 요청하면 403 FORBIDDEN과 MEMBER_SUSPENDED가 반환된다")
+    void blocksSuspendedMemberOnPhotoUpload() throws Exception {
+        mockMvc.perform(post("/api/v1/verifications/{verificationId}/photos", UUID.randomUUID())
+                        .header("X-Demo-User", "suspended-user")
+                        .contentType(MediaType.MULTIPART_FORM_DATA))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("MEMBER_SUSPENDED"));
+    }
+
+    @Test
+    @DisplayName("정지 회원도 사진 다운로드 링크를 요청할 수 있다")
+    void allowsSuspendedMemberOnPhotoAccessLink() throws Exception {
+        mockMvc.perform(get("/api/v1/verifications/{verificationId}/photos/{photoId}/access-link",
+                        UUID.randomUUID(), UUID.randomUUID())
+                        .header("X-Demo-User", "suspended-user"))
+                .andExpect(status().isForbidden())
+                .andExpect(content().string(""));
+    }
+
+    @Test
+    @DisplayName("관리자(X-Demo-Role: admin)의 요청은 차단되지 않는다")
+    void adminReviewEndpointsAreNotBlocked() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/verifications")
+                        .header("X-Demo-Role", "admin")
+                        .header("X-Demo-User", "suspended-user"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/admin/members")
+                        .header("X-Demo-Role", "admin"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("활성 회원(starter)은 정상적으로 챌린지 발급을 요청할 수 있다")
+    void allowsActiveMember() throws Exception {
+        mockMvc.perform(post("/api/v1/oreums/{oreumId}/location-challenges", oreumId)
+                        .header("X-Demo-User", "starter"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nonce").isNotEmpty());
+    }
+}

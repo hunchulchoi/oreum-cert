@@ -26,4 +26,13 @@ public class ApiExceptionHandler {
         detail.setProperty("code", "INVALID_REQUEST");
         return detail;
     }
+
+    @ExceptionHandler(link.devfor.oreumcert.member.MemberSuspendedException.class)
+    ProblemDetail memberSuspended(link.devfor.oreumcert.member.MemberSuspendedException exception) {
+        var detail = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
+        detail.setType(URI.create("https://oreum.devfor.link/problems/member-suspended"));
+        detail.setTitle("이용이 정지된 회원입니다.");
+        detail.setProperty("code", "MEMBER_SUSPENDED");
+        return detail;
+    }
 }
