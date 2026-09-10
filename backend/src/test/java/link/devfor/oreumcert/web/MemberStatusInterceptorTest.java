@@ -16,6 +16,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 class MemberStatusInterceptorTest {
 
@@ -99,7 +101,13 @@ class MemberStatusInterceptorTest {
     }
 
     private static MemberStatusInterceptor interceptor(MemberStatusGuard guard) {
-        return new MemberStatusInterceptor(guard, new CurrentActorResolver());
+        var authentication = mock(link.devfor.oreumcert.auth.AuthenticationService.class);
+        when(authentication.profile(anyString())).thenAnswer(invocation -> {
+            var userRef = invocation.getArgument(0, String.class);
+            var role = "admin".equals(userRef) ? MemberRole.ADMIN : MemberRole.MEMBER;
+            return new link.devfor.oreumcert.auth.AuthenticationService.Principal(userRef, role, null);
+        });
+        return new MemberStatusInterceptor(guard, new CurrentActorResolver(authentication));
     }
 
     private static void session(MockHttpServletRequest request, String userRef, MemberRole role) {

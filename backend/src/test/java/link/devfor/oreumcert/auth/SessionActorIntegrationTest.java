@@ -76,6 +76,19 @@ class SessionActorIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void withdrawnMemberSessionCannotUseProtectedLocationEndpoints() throws Exception {
+        var session = new MockHttpSession();
+        session.setAttribute(AuthenticationService.SESSION_USER_REF, "session-member");
+        session.setAttribute(AuthenticationService.SESSION_ROLE, "MEMBER");
+        var member = members.findByUserRef("session-member").orElseThrow();
+        member.withdraw(Instant.now());
+        members.save(member);
+
+        mockMvc.perform(post("/api/v1/oreums/{oreumId}/location-challenges", oreumId).session(session))
+                .andExpect(status().isUnauthorized());
+    }
+
     private static String sha256(String value) {
         try {
             return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")

@@ -14,6 +14,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Component
 public class CurrentActorResolver implements HandlerMethodArgumentResolver {
+    private final AuthenticationService authentication;
+
+    public CurrentActorResolver(AuthenticationService authentication) {
+        this.authentication = authentication;
+    }
 
     @Override
     public boolean supportsParameter(MethodParameter parameter) {
@@ -34,7 +39,9 @@ public class CurrentActorResolver implements HandlerMethodArgumentResolver {
             Object role = session.getAttribute(AuthenticationService.SESSION_ROLE);
             if (userRef instanceof String member && !member.isBlank() && role instanceof String roleName) {
                 try {
-                    return new CurrentActor(member, MemberRole.valueOf(roleName), false);
+                    MemberRole.valueOf(roleName);
+                    var principal = authentication.profile(member);
+                    return new CurrentActor(principal.userRef(), principal.role(), false);
                 } catch (IllegalArgumentException ignored) { }
             }
         }
