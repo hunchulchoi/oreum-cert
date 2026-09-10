@@ -9,6 +9,8 @@ import link.devfor.oreumcert.oreum.OreumRepository;
 import link.devfor.oreumcert.oreum.OreumStatus;
 import link.devfor.oreumcert.oreum.VerificationPoint;
 import link.devfor.oreumcert.oreum.VerificationPointRepository;
+import link.devfor.oreumcert.photo.PhotoRecord;
+import link.devfor.oreumcert.photo.PhotoRecordRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,7 +24,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -42,10 +43,14 @@ class MemberStatusRequestGuardIntegrationTest {
     @Autowired
     private VerificationPointRepository pointRepository;
 
+    @Autowired
+    private PhotoRecordRepository photoRepository;
+
     private UUID oreumId;
 
     @BeforeEach
     void setUp() {
+        photoRepository.deleteAll();
         memberRepository.deleteAll();
         memberRepository.save(Member.active("starter", Instant.now()));
         memberRepository.save(Member.suspended("suspended-user", "테스트 사유: 위치 부정 조작", Instant.now()));
@@ -113,13 +118,19 @@ class MemberStatusRequestGuardIntegrationTest {
     }
 
     @Test
-    @DisplayName("정지 회원도 사진 다운로드 링크를 요청할 수 있다")
-    void allowsSuspendedMemberOnPhotoAccessLink() throws Exception {
+    @DisplayName("정지 회원도 본인이 기존에 제출한 사진의 접근 링크를 받을 수 있다")
+    void allowsSuspendedMemberOnOwnedPhotoAccessLink() throws Exception {
+        var verificationId = UUID.randomUUID();
+        var photo = photoRepository.save(PhotoRecord.create(
+                "suspended-user", verificationId, "photos/suspended-user/owned.webp",
+                "image/webp", 1024, Instant.now()
+        ));
+
         mockMvc.perform(get("/api/v1/verifications/{verificationId}/photos/{photoId}/access-link",
-                        UUID.randomUUID(), UUID.randomUUID())
+                        verificationId, photo.getId())
                         .header("X-Demo-User", "suspended-user"))
-                .andExpect(status().isForbidden())
-                .andExpect(content().string(""));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.url").isNotEmpty());
     }
 
     @Test
