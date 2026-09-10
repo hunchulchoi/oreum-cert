@@ -48,7 +48,7 @@ public class OreumController {
 
     @GetMapping("/{oreumId}")
     public OreumDetail detail(@PathVariable UUID oreumId) {
-        var oreum = oreums.findById(oreumId)
+        var oreum = oreums.findByIdAndStatus(oreumId, OreumStatus.ACTIVE)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "오름을 찾을 수 없습니다."));
         var point = verificationPoints.findByOreumIdAndActiveTrue(oreumId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "활성 인증지점이 없습니다."));
@@ -62,6 +62,7 @@ public class OreumController {
     private static Specification<Oreum> filters(String query, String region, String difficulty, String theme) {
         return (root, ignored, criteriaBuilder) -> {
             var predicates = new ArrayList<Predicate>();
+            predicates.add(criteriaBuilder.equal(root.get("status"), OreumStatus.ACTIVE));
             if (query != null) {
                 String pattern = "%" + query.toLowerCase(Locale.ROOT) + "%";
                 predicates.add(criteriaBuilder.or(

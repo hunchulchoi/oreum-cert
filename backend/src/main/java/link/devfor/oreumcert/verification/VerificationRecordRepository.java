@@ -12,4 +12,6 @@ public interface VerificationRecordRepository extends JpaRepository<Verification
     List<VerificationRecord> findByStatusOrderByUpdatedAtAsc(VerificationStatus status);
     @Query("select distinct verification.oreumId from VerificationRecord verification where verification.userRef = :userRef and verification.status = :status")
     List<UUID> findDistinctOreumIdsByUserRefAndStatus(String userRef, VerificationStatus status);
+    long countByOreumId(UUID oreumId);
+    long countByUserRefAndStatus(String userRef, VerificationStatus status);
 }
