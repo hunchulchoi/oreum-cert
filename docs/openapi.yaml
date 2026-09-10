@@ -10,10 +10,12 @@ info:
 servers:
   - url: https://oreum.devfor.link/api/v1
   - url: http://localhost:8080/api/v1
-security: []
+security:
+  - SessionCookie: []
 paths:
   /auth/mock/login:
     post:
+      security: []
       operationId: mockLogin
       summary: Start an explicitly mock DEMO session
       description: This endpoint is for MVP demonstration only. KAKAO and NAVER provider adapters are deliberately unavailable until developer credentials and callback allowlists are supplied.
@@ -71,6 +73,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
   /oreums:
     get:
+      security: []
       operationId: listOreums
       summary: Search synthetic demo oreums
       parameters:
@@ -89,6 +92,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
   /oreums/{oreumId}:
     get:
+      security: []
       operationId: getOreum
       summary: Get a synthetic oreum and public verification policy
       parameters:
@@ -107,7 +111,6 @@ paths:
       description: Issues a one-use, user-and-oreum-bound nonce valid for 120 seconds.
       parameters:
         - $ref: '#/components/parameters/OreumId'
-        - $ref: '#/components/parameters/DemoUser'
       responses:
         '200':
           description: Challenge and active policy, excluding verification coordinates
@@ -121,7 +124,6 @@ paths:
       summary: Evaluate a location measurement without storing raw coordinates
       description: Calculates Haversine distance in memory and persists only rounded decision evidence.
       parameters:
-        - $ref: '#/components/parameters/DemoUser'
         - name: Idempotency-Key
           in: header
           required: true
@@ -147,7 +149,6 @@ paths:
       summary: List the current member's verification status and private albums
       description: Returns only the caller's records. GPS evidence is bucketed; raw device and verification-point coordinates are never returned. Photo URLs require the separate owner-checked access-link endpoint.
       parameters:
-        - $ref: '#/components/parameters/DemoUser'
       responses:
         '200':
           description: Current member's verification records, including a private photo album and review reason.
@@ -160,7 +161,6 @@ paths:
       summary: Upload one private photo batch for a verification
       description: An equivalent retry (same original-file SHA-256 set) returns the original count without storing or transitioning again. A different second batch returns 409.
       parameters:
-        - $ref: '#/components/parameters/DemoUser'
         - $ref: '#/components/parameters/VerificationId'
       requestBody:
         required: true
@@ -190,7 +190,6 @@ paths:
       operationId: listVerificationReviewQueue
       summary: List privacy-minimized verification review items
       parameters:
-        - $ref: '#/components/parameters/DemoAdmin'
         - name: status
           in: query
           schema: { type: string, enum: [UPLOADED, PROCESSING, REVIEW_PENDING, APPROVED, REJECTED], default: REVIEW_PENDING }
@@ -206,7 +205,6 @@ paths:
       operationId: decideVerification
       summary: Approve, reject, or request re-review for a verification
       parameters:
-        - $ref: '#/components/parameters/DemoAdmin'
         - $ref: '#/components/parameters/VerificationId'
       requestBody:
         required: true
@@ -227,7 +225,6 @@ paths:
       operationId: getVerificationAudit
       summary: Read immutable verification transition audit entries
       parameters:
-        - $ref: '#/components/parameters/DemoAdmin'
         - $ref: '#/components/parameters/VerificationId'
       responses:
         '200':
@@ -241,7 +238,6 @@ paths:
       operationId: listDemoMembers
       summary: List demo member statuses
       parameters:
-        - $ref: '#/components/parameters/DemoAdmin'
         - name: status
           in: query
           schema: { type: string, enum: [ACTIVE, SUSPENDED] }
@@ -260,7 +256,6 @@ paths:
       operationId: changeDemoMemberStatus
       summary: Suspend or reactivate a demo member
       parameters:
-        - $ref: '#/components/parameters/DemoAdmin'
         - { name: userRef, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 100 } }
       requestBody:
         required: true
@@ -275,23 +270,18 @@ paths:
               schema: { $ref: '#/components/schemas/MemberItem' }
         '403': { $ref: '#/components/responses/Problem' }
 components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+      description: Established through the explicit DEMO mock-login endpoint in this MVP.
   parameters:
     OreumId:
       name: oreumId
       in: path
       required: true
       schema: { type: string, format: uuid }
-    DemoUser:
-      name: X-Demo-User
-      in: header
-      schema: { type: string, default: starter }
-      description: Temporary demo-only identity; replaced by OREUM-4 authentication.
-    DemoAdmin:
-      name: X-Demo-Role
-      in: header
-      required: true
-      schema: { type: string, enum: [admin] }
-      description: Temporary demo-only administrator role; production authentication is outside this MVP.
     VerificationId:
       name: verificationId
       in: path
