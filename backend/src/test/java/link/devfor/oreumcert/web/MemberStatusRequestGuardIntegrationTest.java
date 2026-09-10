@@ -1,5 +1,6 @@
 package link.devfor.oreumcert.web;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.UUID;
 import link.devfor.oreumcert.member.Member;
@@ -76,24 +77,31 @@ class MemberStatusRequestGuardIntegrationTest {
     }
 
     @Test
-    @DisplayName("정지 회원도 위치 판정(decide)을 요청할 수 있다")
-    void allowsSuspendedMemberOnLocationDecision() throws Exception {
+    @DisplayName("정지 회원도 발급받은 챌린지로 위치 판정(decide)을 완료할 수 있다")
+    void allowsSuspendedMemberToCompleteLocationDecision() throws Exception {
+        var issued = mockMvc.perform(post("/api/v1/oreums/{oreumId}/location-challenges", oreumId)
+                        .header("X-Demo-User", "suspended-user"))
+                .andExpect(status().isOk())
+                .andReturn();
+        var nonce = new ObjectMapper().readTree(issued.getResponse().getContentAsString())
+                .required("nonce").asText();
         var body = """
                 {
-                    "nonce": "test-nonce",
+                    "nonce": "%s",
                     "latitude": 33.52,
                     "longitude": 126.83,
                     "accuracyMeters": 10.0,
                     "measuredAt": "%s"
                 }
-                """.formatted(Instant.now());
+                """.formatted(nonce, Instant.now());
 
         mockMvc.perform(post("/api/v1/location-decisions")
                         .header("X-Demo-User", "suspended-user")
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verdict").value("QUALIFIED"));
     }
 
     @Test
