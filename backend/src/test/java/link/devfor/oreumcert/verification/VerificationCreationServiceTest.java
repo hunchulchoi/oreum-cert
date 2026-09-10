@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class VerificationCreationServiceTest {
@@ -19,5 +21,19 @@ class VerificationCreationServiceTest {
 
         assertThat(verification.getStatus()).isEqualTo(VerificationStatus.UPLOADED);
         verify(records).save(any(VerificationRecord.class));
+    }
+
+    @Test
+    void returnsExistingActiveVerificationInsteadOfCreatingADuplicate() {
+        var records = mock(VerificationRecordRepository.class);
+        var oreumId = UUID.randomUUID();
+        var existing = VerificationRecord.create("starter", oreumId, Instant.EPOCH);
+        when(records.findByUserRefAndOreumIdAndStatusIn(org.mockito.ArgumentMatchers.eq("starter"),
+                org.mockito.ArgumentMatchers.eq(oreumId), org.mockito.ArgumentMatchers.any())).thenReturn(List.of(existing));
+
+        var result = new VerificationCreationService(records).create("starter", oreumId, Instant.EPOCH);
+
+        assertThat(result.getId()).isEqualTo(existing.getId());
+        verify(records, org.mockito.Mockito.never()).save(any());
     }
 }
