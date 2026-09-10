@@ -9,7 +9,9 @@ public class VerificationUploadAuthorization {
     public VerificationUploadAuthorization(VerificationRecordRepository records) { this.records = records; }
     public void requireOwnerCanUpload(String userRef, UUID verificationId) {
         var record = records.findById(verificationId).orElseThrow(VerificationUploadDeniedException::new);
-        if (!record.getUserRef().equals(userRef) || record.getStatus() != VerificationStatus.UPLOADED) {
+        boolean canCheckRetry = record.getStatus() == VerificationStatus.UPLOADED
+                || record.getStatus() == VerificationStatus.REVIEW_PENDING;
+        if (!record.getUserRef().equals(userRef) || !canCheckRetry) {
             throw new VerificationUploadDeniedException();
         }
     }
