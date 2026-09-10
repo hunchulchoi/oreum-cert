@@ -6,6 +6,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import link.devfor.oreumcert.verification.VerificationUploadAuthorization;
+import link.devfor.oreumcert.verification.VerificationWorkflowService;
+import link.devfor.oreumcert.verification.VerificationStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,10 +26,13 @@ public class PhotoController {
     private final PhotoUploadService uploads;
     private final PhotoAccessService access;
     private final VerificationUploadAuthorization authorization;
-    public PhotoController(PhotoUploadService uploads, PhotoAccessService access, VerificationUploadAuthorization authorization) {
+    private final VerificationWorkflowService workflow;
+    public PhotoController(PhotoUploadService uploads, PhotoAccessService access, VerificationUploadAuthorization authorization,
+                           VerificationWorkflowService workflow) {
         this.uploads = uploads;
         this.access = access;
         this.authorization = authorization;
+        this.workflow = workflow;
     }
 
     @GetMapping("/{photoId}/access-link")
@@ -64,6 +69,7 @@ public class PhotoController {
                     new PhotoUploadService.Thumbnail(ThumbnailObjectKey.fromPhotoObjectKey(key), thumbnail)));
         }
         uploads.uploadBatch(userRef, verificationId, batch, coverIndex, Instant.now());
+        workflow.transition(verificationId, VerificationStatus.PROCESSING, userRef, null, Instant.now());
         return new UploadResponse(files.size());
     }
     public record UploadResponse(int uploadedCount) {}
