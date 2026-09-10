@@ -3,6 +3,7 @@ package link.devfor.oreumcert.photo;
 import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
+import io.minio.RemoveObjectArgs;
 import io.minio.http.Method;
 import java.time.Duration;
 import java.io.InputStream;
@@ -33,6 +34,14 @@ public final class MinioPrivatePhotoStorage {
                     .contentType(contentType).stream(stream, sizeBytes, -1).build());
         } catch (Exception exception) {
             throw new IllegalStateException("사진을 비공개 저장소에 저장할 수 없습니다.", exception);
+        }
+    }
+
+    public void delete(String objectKey) {
+        try {
+            client.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(objectKey).build());
+        } catch (Exception exception) {
+            throw new IllegalStateException("비공개 사진을 정리할 수 없습니다.", exception);
         }
     }
 }

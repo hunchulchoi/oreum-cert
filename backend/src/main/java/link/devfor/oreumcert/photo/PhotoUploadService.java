@@ -40,7 +40,18 @@ public class PhotoUploadService {
             var violations = policy.validate(uploads.size(), 1, upload.contentType(), upload.sizeBytes(), upload.pixels());
             if (!violations.isEmpty()) throw new IllegalArgumentException(String.join(" ", violations));
         }
-        for (var upload : uploads) upload(userRef, verificationId, upload.objectKey(), upload.contentType(), upload.sizeBytes(), upload.stream(), uploadedAt);
+        var attemptedObjectKeys = new java.util.ArrayList<String>();
+        try {
+            for (var upload : uploads) {
+                attemptedObjectKeys.add(upload.objectKey());
+                upload(userRef, verificationId, upload.objectKey(), upload.contentType(), upload.sizeBytes(), upload.stream(), uploadedAt);
+            }
+        } catch (RuntimeException exception) {
+            for (var objectKey : attemptedObjectKeys) {
+                try { storage.delete(objectKey); } catch (RuntimeException ignored) { }
+            }
+            throw exception;
+        }
     }
 
     public record Upload(String objectKey, String contentType, long sizeBytes, long pixels, InputStream stream) {}

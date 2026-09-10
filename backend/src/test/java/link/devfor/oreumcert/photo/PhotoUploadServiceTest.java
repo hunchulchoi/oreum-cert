@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.ArgumentMatchers.anyLong;
 import java.io.ByteArrayInputStream;
 import java.time.Instant;
@@ -55,5 +56,23 @@ class PhotoUploadServiceTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.uploadBatch("starter", UUID.randomUUID(), List.of(valid, invalid), 1, Instant.EPOCH))
                 .isInstanceOf(IllegalArgumentException.class);
         verify(storage, never()).put(any(), any(), anyLong(), any());
+    }
+
+    @Test
+    void removesAllAttemptedObjectsWhenABatchStorageOperationFails() {
+        var records = mock(PhotoRecordRepository.class);
+        var storage = mock(MinioPrivatePhotoStorage.class);
+        var service = new PhotoUploadService(records, storage);
+        var first = new PhotoUploadService.Upload("private/verifications/a/01.jpg", "image/jpeg", 1, 1,
+                new ByteArrayInputStream(new byte[] {1}));
+        var second = new PhotoUploadService.Upload("private/verifications/a/02.jpg", "image/jpeg", 1, 1,
+                new ByteArrayInputStream(new byte[] {1}));
+        doThrow(new IllegalStateException("minio unavailable")).when(storage).put(org.mockito.ArgumentMatchers.eq(second.objectKey()), any(), anyLong(), any());
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.uploadBatch("starter", UUID.randomUUID(), List.of(first, second), 1, Instant.EPOCH))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(storage).delete(first.objectKey());
+        verify(storage).delete(second.objectKey());
     }
 }

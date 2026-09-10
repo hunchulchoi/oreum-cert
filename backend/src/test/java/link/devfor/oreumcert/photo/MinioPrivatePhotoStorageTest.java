@@ -28,4 +28,12 @@ class MinioPrivatePhotoStorageTest {
         storage.put("private/verifications/a/01.jpg", "image/jpeg", 3, new ByteArrayInputStream(new byte[] {1, 2, 3}));
         verify(client).putObject(any());
     }
+
+    @Test
+    void removesPrivateObjectFromConfiguredBucket() throws Exception {
+        var client = mock(MinioClient.class);
+        var storage = new MinioPrivatePhotoStorage(client, "oreum");
+        storage.delete("private/verifications/a/01.jpg");
+        verify(client).removeObject(any());
+    }
 }
