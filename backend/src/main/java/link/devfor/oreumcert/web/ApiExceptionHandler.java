@@ -1,6 +1,7 @@
 package link.devfor.oreumcert.web;
 
 import java.net.URI;
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -21,6 +22,15 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ProblemDetail invalidRequest(MethodArgumentNotValidException exception) {
         var detail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "필수 요청값이 없거나 형식이 올바르지 않습니다.");
+        detail.setType(URI.create("https://oreum.devfor.link/problems/invalid-request"));
+        detail.setTitle("요청을 확인해 주세요.");
+        detail.setProperty("code", "INVALID_REQUEST");
+        return detail;
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    ProblemDetail invalidConstraint(ConstraintViolationException exception) {
+        var detail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "요청값의 범위를 확인해 주세요.");
         detail.setType(URI.create("https://oreum.devfor.link/problems/invalid-request"));
         detail.setTitle("요청을 확인해 주세요.");
         detail.setProperty("code", "INVALID_REQUEST");

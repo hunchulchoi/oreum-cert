@@ -7,6 +7,7 @@ import java.util.List;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/admin/members")
+@Validated
 public class AdminMemberController {
     private final AdminMemberService memberService;
 
@@ -30,8 +32,8 @@ public class AdminMemberController {
     public MemberPage list(
             @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
             @RequestParam(required = false) MemberStatus status,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
+            @RequestParam(defaultValue = "0") @jakarta.validation.constraints.Min(0) int page,
+            @RequestParam(defaultValue = "20") @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(50) int size
     ) {
         requireAdmin(role);
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "userRef"));

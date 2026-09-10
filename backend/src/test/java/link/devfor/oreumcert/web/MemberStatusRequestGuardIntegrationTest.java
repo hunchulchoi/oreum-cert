@@ -136,6 +136,15 @@ class MemberStatusRequestGuardIntegrationTest {
     }
 
     @Test
+    @DisplayName("관리자 회원 목록은 안전한 페이지 크기 범위를 벗어난 요청을 거절한다")
+    void rejectsUnsafeMemberPageSize() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/members")
+                        .header("X-Demo-Role", "admin")
+                        .param("size", "51"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("활성 회원(starter)은 정상적으로 챌린지 발급을 요청할 수 있다")
     void allowsActiveMember() throws Exception {
         mockMvc.perform(post("/api/v1/oreums/{oreumId}/location-challenges", oreumId)
