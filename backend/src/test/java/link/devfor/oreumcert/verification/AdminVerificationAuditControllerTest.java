@@ -1,0 +1,34 @@
+package link.devfor.oreumcert.verification;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.server.ResponseStatusException;
+
+class AdminVerificationAuditControllerTest {
+    @Test
+    void returnsVerificationAuditOnlyToAdministrators() {
+        var query = mock(VerificationAuditQueryService.class);
+        var verificationId = UUID.randomUUID();
+        var entry = new VerificationAuditQueryService.Entry(VerificationStatus.REVIEW_PENDING, VerificationStatus.APPROVED,
+                "admin", "현장 증빙 검토 완료", Instant.EPOCH);
+        when(query.entries(verificationId)).thenReturn(List.of(entry));
+        var controller = new AdminVerificationAuditController(query);
+
+        assertThat(controller.entries("admin", verificationId)).containsExactly(entry);
+    }
+
+    @Test
+    void refusesAuditTrailToMembers() {
+        var controller = new AdminVerificationAuditController(mock(VerificationAuditQueryService.class));
+
+        assertThatThrownBy(() -> controller.entries("member", UUID.randomUUID()))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+}

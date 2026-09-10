@@ -29,5 +29,7 @@ public class VerificationAuditRecord {
     }
     public VerificationStatus getFromStatus() { return fromStatus; }
     public VerificationStatus getToStatus() { return toStatus; }
+    public String getActorRef() { return actorRef; }
     public String getReason() { return reason; }
+    public Instant getCreatedAt() { return createdAt; }
 }
