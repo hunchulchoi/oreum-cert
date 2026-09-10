@@ -57,6 +57,7 @@ class MemberStatusRequestGuardIntegrationTest {
         photoRepository.deleteAll();
         memberRepository.deleteAll();
         memberRepository.save(Member.active("starter", Instant.now()));
+        memberRepository.save(Member.administrator("admin", Instant.now()));
         memberRepository.save(Member.suspended("suspended-user", "테스트 사유: 위치 부정 조작", Instant.now()));
 
         var id = UUID.randomUUID();

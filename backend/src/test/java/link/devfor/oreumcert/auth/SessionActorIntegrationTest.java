@@ -77,6 +77,16 @@ class SessionActorIntegrationTest {
     }
 
     @Test
+    void memberSessionCannotEscalateToAdminWithAForgedSessionRole() throws Exception {
+        var session = new MockHttpSession();
+        session.setAttribute(AuthenticationService.SESSION_USER_REF, "session-member");
+        session.setAttribute(AuthenticationService.SESSION_ROLE, "ADMIN");
+
+        mockMvc.perform(get("/api/v1/admin/verifications").session(session))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void withdrawnMemberSessionCannotUseProtectedLocationEndpoints() throws Exception {
         var session = new MockHttpSession();
         session.setAttribute(AuthenticationService.SESSION_USER_REF, "session-member");
