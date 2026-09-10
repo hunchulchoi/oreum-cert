@@ -2,6 +2,7 @@ package link.devfor.oreumcert.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -61,6 +62,18 @@ class SessionActorIntegrationTest {
 
         assertThat(challenges.findByNonceHashAndUserRef(sha256(nonce), "session-member")).isPresent();
         assertThat(challenges.findByNonceHashAndUserRef(sha256(nonce), "spoofed-user")).isEmpty();
+    }
+
+    @Test
+    void memberSessionCannotEscalateToAdminWithASpoofedDemoRoleHeader() throws Exception {
+        var session = new MockHttpSession();
+        session.setAttribute(AuthenticationService.SESSION_USER_REF, "session-member");
+        session.setAttribute(AuthenticationService.SESSION_ROLE, "MEMBER");
+
+        mockMvc.perform(get("/api/v1/admin/verifications")
+                        .session(session)
+                        .header("X-Demo-Role", "admin"))
+                .andExpect(status().isForbidden());
     }
 
     private static String sha256(String value) {

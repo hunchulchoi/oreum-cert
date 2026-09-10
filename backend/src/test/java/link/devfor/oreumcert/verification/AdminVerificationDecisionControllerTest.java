@@ -2,6 +2,8 @@ package link.devfor.oreumcert.verification;
 
 import java.time.Instant;
 import java.util.UUID;
+import link.devfor.oreumcert.auth.CurrentActor;
+import link.devfor.oreumcert.member.MemberRole;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -30,7 +32,7 @@ class AdminVerificationDecisionControllerTest {
                 eq("현장 사진과 GPS 판정 일치"), any())).thenReturn(record);
 
         var controller = new AdminVerificationDecisionController(workflow);
-        var result = controller.decide("admin", "reviewer-1", verificationId,
+        var result = controller.decide(admin("reviewer-1"), verificationId,
                 new AdminVerificationDecisionController.DecisionRequest(
                         VerificationStatus.APPROVED, "현장 사진과 GPS 판정 일치"));
 
@@ -44,7 +46,7 @@ class AdminVerificationDecisionControllerTest {
     void deniesMembers() {
         var controller = new AdminVerificationDecisionController(mock(VerificationWorkflowService.class));
 
-        assertThatThrownBy(() -> controller.decide("member", "starter", UUID.randomUUID(),
+        assertThatThrownBy(() -> controller.decide(member(), UUID.randomUUID(),
                 new AdminVerificationDecisionController.DecisionRequest(VerificationStatus.REJECTED, "사진이 기준을 충족하지 않습니다.")))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(exception -> assertThat(((ResponseStatusException) exception).getStatusCode())
@@ -56,10 +58,12 @@ class AdminVerificationDecisionControllerTest {
     void rejectsNonReviewDecisionStatuses() {
         var controller = new AdminVerificationDecisionController(mock(VerificationWorkflowService.class));
 
-        assertThatThrownBy(() -> controller.decide("admin", "reviewer-1", UUID.randomUUID(),
+        assertThatThrownBy(() -> controller.decide(admin("reviewer-1"), UUID.randomUUID(),
                 new AdminVerificationDecisionController.DecisionRequest(VerificationStatus.PROCESSING, "처리 중")))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(exception -> assertThat(((ResponseStatusException) exception).getStatusCode())
                         .isEqualTo(HttpStatus.BAD_REQUEST));
     }
+    private static CurrentActor admin(String userRef) { return new CurrentActor(userRef, MemberRole.ADMIN, false); }
+    private static CurrentActor member() { return new CurrentActor("starter", MemberRole.MEMBER, false); }
 }

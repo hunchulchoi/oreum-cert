@@ -8,6 +8,8 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import link.devfor.oreumcert.auth.CurrentActor;
+import link.devfor.oreumcert.member.MemberRole;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -21,14 +23,16 @@ class AdminVerificationAuditControllerTest {
         when(query.entries(verificationId)).thenReturn(List.of(entry));
         var controller = new AdminVerificationAuditController(query);
 
-        assertThat(controller.entries("admin", verificationId)).containsExactly(entry);
+        assertThat(controller.entries(admin(), verificationId)).containsExactly(entry);
     }
 
     @Test
     void refusesAuditTrailToMembers() {
         var controller = new AdminVerificationAuditController(mock(VerificationAuditQueryService.class));
 
-        assertThatThrownBy(() -> controller.entries("member", UUID.randomUUID()))
+        assertThatThrownBy(() -> controller.entries(member(), UUID.randomUUID()))
                 .isInstanceOf(ResponseStatusException.class);
     }
+    private static CurrentActor admin() { return new CurrentActor("admin", MemberRole.ADMIN, false); }
+    private static CurrentActor member() { return new CurrentActor("starter", MemberRole.MEMBER, false); }
 }
