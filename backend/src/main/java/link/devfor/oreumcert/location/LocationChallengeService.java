@@ -53,7 +53,7 @@ public class LocationChallengeService {
     @Transactional
     public LocationDecision evaluate(String userRef, String idempotencyKey, DecisionRequest request) {
         requireDemoMode();
-        var challenge = challenges.findByNonceHashAndUserRef(sha256(request.nonce()), userRef)
+        var challenge = challenges.findByNonceHashAndUserRefForUpdate(sha256(request.nonce()), userRef)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "위치 확인 요청을 찾을 수 없습니다."));
         if (challenge.getConsumedAt() != null) {
             if (idempotencyKey.equals(challenge.getIdempotencyKey())) {
