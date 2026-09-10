@@ -11,6 +11,8 @@ import java.time.Instant;
 import java.util.UUID;
 import link.devfor.oreumcert.location.LocationChallengeService.DecisionRequest;
 import link.devfor.oreumcert.location.LocationChallengeService.IssuedChallenge;
+import link.devfor.oreumcert.auth.CurrentActor;
+import link.devfor.oreumcert.auth.CurrentActorArgument;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,19 +33,19 @@ public class LocationController {
 
     @PostMapping("/oreums/{oreumId}/location-challenges")
     public IssuedChallenge issue(
-            @RequestHeader(value = "X-Demo-User", defaultValue = "starter") @Size(max = 100) String userRef,
+            @CurrentActorArgument CurrentActor actor,
             @PathVariable UUID oreumId
     ) {
-        return service.issue(userRef, oreumId);
+        return service.issue(actor.userRef(), oreumId);
     }
 
     @PostMapping("/location-decisions")
     public LocationDecision decide(
-            @RequestHeader(value = "X-Demo-User", defaultValue = "starter") @Size(max = 100) String userRef,
+            @CurrentActorArgument CurrentActor actor,
             @RequestHeader("Idempotency-Key") @NotBlank @Size(max = 120) String idempotencyKey,
             @Valid @RequestBody LocationDecisionRequest request
     ) {
-        return service.evaluate(userRef, idempotencyKey,
+        return service.evaluate(actor.userRef(), idempotencyKey,
                 new DecisionRequest(request.nonce(), request.latitude(), request.longitude(),
                         request.accuracyMeters(), request.measuredAt()));
     }

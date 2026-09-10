@@ -3,17 +3,16 @@ package link.devfor.oreumcert.web;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import link.devfor.oreumcert.member.MemberStatusGuard;
+import link.devfor.oreumcert.auth.CurrentActorResolver;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 public class MemberStatusInterceptor implements HandlerInterceptor {
-    public static final String DEMO_USER_HEADER = "X-Demo-User";
-    public static final String DEMO_ROLE_HEADER = "X-Demo-Role";
-    public static final String DEFAULT_USER = "starter";
-
     private final MemberStatusGuard guard;
+    private final CurrentActorResolver actors;
 
-    public MemberStatusInterceptor(MemberStatusGuard guard) {
+    public MemberStatusInterceptor(MemberStatusGuard guard, CurrentActorResolver actors) {
         this.guard = guard;
+        this.actors = actors;
     }
 
     @Override
@@ -22,17 +21,11 @@ public class MemberStatusInterceptor implements HandlerInterceptor {
             return true;
         }
 
-        String role = request.getHeader(DEMO_ROLE_HEADER);
-        if ("admin".equalsIgnoreCase(role)) {
+        var actor = actors.resolve(request);
+        if (actor.isAdmin()) {
             return true;
         }
-
-        String userRef = request.getHeader(DEMO_USER_HEADER);
-        if (userRef == null || userRef.isBlank()) {
-            userRef = DEFAULT_USER;
-        }
-
-        guard.requireActive(userRef);
+        guard.requireActive(actor.userRef());
         return true;
     }
 }

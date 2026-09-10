@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.UUID;
 import link.devfor.oreumcert.progress.ProgressService;
+import link.devfor.oreumcert.auth.CurrentActor;
+import link.devfor.oreumcert.auth.CurrentActorArgument;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,29 +35,28 @@ public class VerificationController {
 
     @GetMapping("/me/verifications")
     public java.util.List<VerificationRecordQueryService.Summary> mine(
-            @RequestHeader(value = "X-Demo-User", defaultValue = "starter") String userRef) {
-        return query.mine(userRef);
+            @CurrentActorArgument CurrentActor actor) {
+        return query.mine(actor.userRef());
     }
 
     @GetMapping("/me/progress")
-    public ProgressService.Snapshot progress(@RequestHeader(value = "X-Demo-User", defaultValue = "starter") String userRef) {
-        return progress.snapshot(userRef);
+    public ProgressService.Snapshot progress(@CurrentActorArgument CurrentActor actor) {
+        return progress.snapshot(actor.userRef());
     }
 
     @PostMapping("/oreums/{oreumId}/verifications")
-    public CreationResponse create(@RequestHeader(value = "X-Demo-User", defaultValue = "starter") String userRef,
+    public CreationResponse create(@CurrentActorArgument CurrentActor actor,
                                    @PathVariable UUID oreumId,
                                    @RequestBody(required = false) CreationRequest request) {
-        var record = creation.create(userRef, oreumId, request == null ? null : request.locationChallengeId(), Instant.now());
+        var record = creation.create(actor.userRef(), oreumId, request == null ? null : request.locationChallengeId(), Instant.now());
         return new CreationResponse(record.getId(), record.getStatus());
     }
 
     @PostMapping("/verifications/{verificationId}/status")
-    public TransitionResponse transition(@RequestHeader(value = "X-Demo-User", defaultValue = "starter") String actorRef,
-                                         @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
+    public TransitionResponse transition(@CurrentActorArgument CurrentActor actor,
                                          @PathVariable UUID verificationId, @Valid @RequestBody TransitionRequest request) {
-        if (!"admin".equals(role)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자만 검토 상태를 변경할 수 있습니다.");
-        var record = workflow.transition(verificationId, request.status(), actorRef, request.reason(), Instant.now());
+        if (!actor.isAdmin()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자만 검토 상태를 변경할 수 있습니다.");
+        var record = workflow.transition(verificationId, request.status(), actor.userRef(), request.reason(), Instant.now());
         return new TransitionResponse(record.getStatus());
     }
     public record TransitionRequest(@NotNull VerificationStatus status, @NotBlank String reason) {}

@@ -10,6 +10,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import link.devfor.oreumcert.verification.VerificationUploadAuthorization;
 import link.devfor.oreumcert.verification.VerificationWorkflowService;
 import link.devfor.oreumcert.verification.VerificationStatus;
+import link.devfor.oreumcert.auth.CurrentActor;
+import link.devfor.oreumcert.member.MemberRole;
 import java.util.List;
 import java.util.UUID;
 import java.awt.image.BufferedImage;
@@ -28,7 +30,7 @@ class PhotoControllerTest {
         var image = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", image);
         var file = new MockMultipartFile("files", "trail.png", "image/png", image.toByteArray());
-        assertThat(controller.upload("starter", verificationId, List.of(file), 1).uploadedCount()).isEqualTo(1);
+        assertThat(controller.upload(member(), verificationId, List.of(file), 1).uploadedCount()).isEqualTo(1);
         org.mockito.Mockito.verify(uploads).uploadBatch(org.mockito.ArgumentMatchers.eq("starter"),
                 eq(verificationId), argThat(batch -> batch.size() == 1
                         && batch.getFirst().contentHash().equals(PhotoContentHash.sha256(image.toByteArray()))),
@@ -47,7 +49,7 @@ class PhotoControllerTest {
         ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", image);
         var file = new MockMultipartFile("files", "trail.png", "image/png", image.toByteArray());
 
-        controller.upload("starter", verificationId, List.of(file), 1);
+        controller.upload(member(), verificationId, List.of(file), 1);
 
         var ordered = inOrder(workflow);
         ordered.verify(workflow).transition(org.mockito.ArgumentMatchers.eq(verificationId),
@@ -71,7 +73,7 @@ class PhotoControllerTest {
         ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", image);
         var file = new MockMultipartFile("files", "trail.png", "image/png", image.toByteArray());
 
-        assertThat(controller.upload("starter", verificationId, List.of(file), 1).uploadedCount()).isEqualTo(1);
+        assertThat(controller.upload(member(), verificationId, List.of(file), 1).uploadedCount()).isEqualTo(1);
 
         org.mockito.Mockito.verify(uploads, org.mockito.Mockito.never()).uploadBatch(
                 org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any(),
@@ -86,7 +88,7 @@ class PhotoControllerTest {
         ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", image);
         var file = new MockMultipartFile("files", "trail.jpg", "image/jpeg", image.toByteArray());
 
-        assertThatThrownBy(() -> controller.upload("starter", UUID.randomUUID(), List.of(file), 1))
+        assertThatThrownBy(() -> controller.upload(member(), UUID.randomUUID(), List.of(file), 1))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("실제 파일 형식");
     }
@@ -99,7 +101,7 @@ class PhotoControllerTest {
         when(access.link(photoId, verificationId, "starter", false)).thenReturn("https://storage.example/signed");
         var controller = new PhotoController(mock(PhotoUploadService.class), access, mock(VerificationUploadAuthorization.class), mock(VerificationWorkflowService.class));
 
-        assertThat(controller.accessLink("starter", "member", verificationId, photoId).url())
+        assertThat(controller.accessLink(member(), verificationId, photoId).url())
                 .isEqualTo("https://storage.example/signed");
     }
 
@@ -111,7 +113,8 @@ class PhotoControllerTest {
         when(access.thumbnailLink(photoId, verificationId, "starter", false)).thenReturn("https://storage.example/thumbnail-signed");
         var controller = new PhotoController(mock(PhotoUploadService.class), access, mock(VerificationUploadAuthorization.class), mock(VerificationWorkflowService.class));
 
-        assertThat(controller.thumbnailAccessLink("starter", "member", verificationId, photoId).url())
+        assertThat(controller.thumbnailAccessLink(member(), verificationId, photoId).url())
                 .isEqualTo("https://storage.example/thumbnail-signed");
     }
+    private static CurrentActor member() { return new CurrentActor("starter", MemberRole.MEMBER, false); }
 }

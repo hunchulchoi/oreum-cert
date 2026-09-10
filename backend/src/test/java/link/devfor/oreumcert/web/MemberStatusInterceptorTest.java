@@ -2,6 +2,8 @@ package link.devfor.oreumcert.web;
 
 import link.devfor.oreumcert.member.MemberStatusGuard;
 import link.devfor.oreumcert.member.MemberSuspendedException;
+import link.devfor.oreumcert.auth.CurrentActorResolver;
+import link.devfor.oreumcert.config.OreumProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -20,7 +22,7 @@ class MemberStatusInterceptorTest {
     @DisplayName("X-Demo-Role이 admin인 요청은 정지 여부 검사 없이 즉시 통과한다")
     void adminBypassesGuard() {
         var guard = mock(MemberStatusGuard.class);
-        var interceptor = new MemberStatusInterceptor(guard);
+        var interceptor = interceptor(guard);
 
         var request = new MockHttpServletRequest();
         request.setMethod("POST");
@@ -38,7 +40,7 @@ class MemberStatusInterceptorTest {
     @DisplayName("일반 회원의 X-Demo-User가 전달되면 guard.requireActive를 호출한다")
     void checksUserRefForMember() {
         var guard = mock(MemberStatusGuard.class);
-        var interceptor = new MemberStatusInterceptor(guard);
+        var interceptor = interceptor(guard);
 
         var request = new MockHttpServletRequest();
         request.setMethod("POST");
@@ -56,7 +58,7 @@ class MemberStatusInterceptorTest {
     @DisplayName("X-Demo-User 헤더가 누락되면 기본값 starter로 검사한다")
     void defaultsToStarterWhenHeaderMissing() {
         var guard = mock(MemberStatusGuard.class);
-        var interceptor = new MemberStatusInterceptor(guard);
+        var interceptor = interceptor(guard);
 
         var request = new MockHttpServletRequest();
         request.setMethod("POST");
@@ -75,7 +77,7 @@ class MemberStatusInterceptorTest {
         doThrow(new MemberSuspendedException("이용이 정지된 회원입니다."))
                 .when(guard).requireActive("suspended-user");
 
-        var interceptor = new MemberStatusInterceptor(guard);
+        var interceptor = interceptor(guard);
 
         var request = new MockHttpServletRequest();
         request.setMethod("POST");
@@ -91,11 +93,17 @@ class MemberStatusInterceptorTest {
     @DisplayName("GET 요청은 회원 상태와 무관하게 통과한다")
     void allowsReadRequestsWithoutStatusCheck() {
         var guard = mock(MemberStatusGuard.class);
-        var interceptor = new MemberStatusInterceptor(guard);
+        var interceptor = interceptor(guard);
 
         var request = new MockHttpServletRequest("GET", "/api/v1/verifications/id/photos");
 
         assertThat(interceptor.preHandle(request, new MockHttpServletResponse(), new Object())).isTrue();
         verify(guard, never()).requireActive(org.mockito.ArgumentMatchers.anyString());
+    }
+
+    private static MemberStatusInterceptor interceptor(MemberStatusGuard guard) {
+        var properties = new OreumProperties(true, new OreumProperties.Location(50, 60, 120),
+                new OreumProperties.Storage("http://storage", "http://storage", "bucket", "key", "secret", "region"));
+        return new MemberStatusInterceptor(guard, new CurrentActorResolver(properties));
     }
 }
