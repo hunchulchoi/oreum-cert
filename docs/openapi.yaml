@@ -5,9 +5,12 @@ info:
   description: >-
     Synthetic-data MVP contract. A qualified GPS result is only one input to final
     verification and is not proof that device location cannot be manipulated.
+  license:
+    name: UNLICENSED
 servers:
   - url: https://oreum.devfor.link/api/v1
   - url: http://localhost:8080/api/v1
+security: []
 paths:
   /oreums:
     get:
@@ -26,9 +29,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/OreumPage' }
+        '400': { $ref: '#/components/responses/Problem' }
   /oreums/{oreumId}:
     get:
       operationId: getOreum
+      summary: Get a synthetic oreum and public verification policy
       parameters:
         - $ref: '#/components/parameters/OreumId'
       responses:
@@ -41,6 +46,7 @@ paths:
   /oreums/{oreumId}/location-challenges:
     post:
       operationId: issueLocationChallenge
+      summary: Issue a one-use demo location challenge
       description: Issues a one-use, user-and-oreum-bound nonce valid for 120 seconds.
       parameters:
         - $ref: '#/components/parameters/OreumId'
@@ -51,9 +57,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LocationChallenge' }
+        '404': { $ref: '#/components/responses/Problem' }
   /location-decisions:
     post:
       operationId: decideLocation
+      summary: Evaluate a location measurement without storing raw coordinates
       description: Calculates Haversine distance in memory and persists only rounded decision evidence.
       parameters:
         - $ref: '#/components/parameters/DemoUser'
@@ -76,6 +84,95 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '410': { $ref: '#/components/responses/Problem' }
+  /admin/verifications:
+    get:
+      operationId: listVerificationReviewQueue
+      summary: List privacy-minimized verification review items
+      parameters:
+        - $ref: '#/components/parameters/DemoAdmin'
+        - name: status
+          in: query
+          schema: { type: string, enum: [UPLOADED, PROCESSING, REVIEW_PENDING, APPROVED, REJECTED], default: REVIEW_PENDING }
+      responses:
+        '200':
+          description: Review queue without raw member coordinates
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/VerificationReviewItem' } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/verifications/{verificationId}/decision:
+    post:
+      operationId: decideVerification
+      summary: Approve, reject, or request re-review for a verification
+      parameters:
+        - $ref: '#/components/parameters/DemoAdmin'
+        - $ref: '#/components/parameters/VerificationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerificationDecisionRequest' }
+      responses:
+        '200':
+          description: Updated verification status; actor, reason, and previous status are retained in the audit record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerificationDecisionResponse' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/verifications/{verificationId}/audit:
+    get:
+      operationId: getVerificationAudit
+      summary: Read immutable verification transition audit entries
+      parameters:
+        - $ref: '#/components/parameters/DemoAdmin'
+        - $ref: '#/components/parameters/VerificationId'
+      responses:
+        '200':
+          description: Status transitions with reviewer reference, reason, and timestamp
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/VerificationAuditEntry' } }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/members:
+    get:
+      operationId: listDemoMembers
+      summary: List demo member statuses
+      parameters:
+        - $ref: '#/components/parameters/DemoAdmin'
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, SUSPENDED] }
+        - { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Paginated member statuses
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/members/{userRef}/status:
+    patch:
+      operationId: changeDemoMemberStatus
+      summary: Suspend or reactivate a demo member
+      parameters:
+        - $ref: '#/components/parameters/DemoAdmin'
+        - { name: userRef, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 100 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MemberStatusUpdateRequest' }
+      responses:
+        '200':
+          description: Updated member status. Suspended members can still read but cannot create verifications or upload photos.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberItem' }
+        '403': { $ref: '#/components/responses/Problem' }
 components:
   parameters:
     OreumId:
@@ -88,6 +185,17 @@ components:
       in: header
       schema: { type: string, default: starter }
       description: Temporary demo-only identity; replaced by OREUM-4 authentication.
+    DemoAdmin:
+      name: X-Demo-Role
+      in: header
+      required: true
+      schema: { type: string, enum: [admin] }
+      description: Temporary demo-only administrator role; production authentication is outside this MVP.
+    VerificationId:
+      name: verificationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
   responses:
     Problem:
       description: RFC 9457 problem detail
@@ -158,6 +266,68 @@ components:
         distanceBucketMeters: { type: integer, multipleOf: 10 }
         accuracyBucketMeters: { type: integer, multipleOf: 10 }
         measuredAgeSeconds: { type: integer, format: int64 }
+    LocationSummary:
+      type: object
+      description: Privacy-minimized result. Raw latitude and longitude are never returned.
+      properties:
+        verdict: { type: string, enum: [QUALIFIED, OUT_OF_RANGE, REVIEW_REQUIRED] }
+        reasonCode: { type: string }
+        distanceBucketMeters: { type: integer, multipleOf: 10 }
+        accuracyBucketMeters: { type: integer, multipleOf: 10 }
+        measuredAgeSeconds: { type: integer, format: int64 }
+        policyVersion: { type: integer }
+    VerificationReviewItem:
+      type: object
+      properties:
+        verificationId: { type: string, format: uuid }
+        userRef: { type: string }
+        oreumId: { type: string, format: uuid }
+        status: { type: string, enum: [UPLOADED, PROCESSING, REVIEW_PENDING, APPROVED, REJECTED] }
+        lastReason: { type: string, nullable: true }
+        updatedAt: { type: string, format: date-time }
+        location: { $ref: '#/components/schemas/LocationSummary' }
+    VerificationDecisionRequest:
+      type: object
+      required: [status, reason]
+      properties:
+        status: { type: string, enum: [APPROVED, REJECTED, REVIEW_PENDING] }
+        reason: { type: string, minLength: 1 }
+    VerificationDecisionResponse:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [APPROVED, REJECTED, REVIEW_PENDING] }
+    VerificationAuditEntry:
+      type: object
+      properties:
+        fromStatus: { type: string, enum: [UPLOADED, PROCESSING, REVIEW_PENDING, APPROVED, REJECTED] }
+        toStatus: { type: string, enum: [UPLOADED, PROCESSING, REVIEW_PENDING, APPROVED, REJECTED] }
+        actorRef: { type: string }
+        reason: { type: string }
+        createdAt: { type: string, format: date-time }
+    MemberStatusUpdateRequest:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ACTIVE, SUSPENDED] }
+        reason: { type: string, nullable: true }
+    MemberItem:
+      type: object
+      properties:
+        userRef: { type: string }
+        status: { type: string, enum: [ACTIVE, SUSPENDED] }
+        suspensionReason: { type: string, nullable: true }
+        suspendedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    MemberPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MemberItem' } }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
     Problem:
       type: object
       properties:
