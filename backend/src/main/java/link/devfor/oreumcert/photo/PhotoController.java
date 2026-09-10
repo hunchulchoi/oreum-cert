@@ -42,8 +42,10 @@ public class PhotoController {
             var sanitized = sanitizer.sanitize(new ByteArrayInputStream(original), file.getContentType());
             String key = PrivatePhotoObjectKey.create(userRef, verificationId, index + 1,
                     "upload." + ImageSanitizer.extensionFor(sanitized.contentType()));
+            byte[] thumbnail = new ImageThumbnail().create(new ByteArrayInputStream(sanitized.bytes()));
             batch.add(new PhotoUploadService.Upload(key, sanitized.contentType(), sanitized.bytes().length, pixels,
-                    new ByteArrayInputStream(sanitized.bytes())));
+                    new ByteArrayInputStream(sanitized.bytes()),
+                    new PhotoUploadService.Thumbnail(ThumbnailObjectKey.fromPhotoObjectKey(key), thumbnail)));
         }
         uploads.uploadBatch(userRef, verificationId, batch, coverIndex, Instant.now());
         return new UploadResponse(files.size());

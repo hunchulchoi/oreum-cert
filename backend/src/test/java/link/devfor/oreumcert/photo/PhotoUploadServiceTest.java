@@ -75,4 +75,20 @@ class PhotoUploadServiceTest {
         verify(storage).delete(first.objectKey());
         verify(storage).delete(second.objectKey());
     }
+
+    @Test
+    void storesThumbnailBeforePersistingPhotoMetadata() {
+        var records = mock(PhotoRecordRepository.class);
+        var storage = mock(MinioPrivatePhotoStorage.class);
+        var service = new PhotoUploadService(records, storage);
+        var thumbnail = new PhotoUploadService.Thumbnail("private/verifications/a/01.thumb.png", new byte[] {1, 2});
+        var upload = new PhotoUploadService.Upload("private/verifications/a/01.jpg", "image/jpeg", 1, 1,
+                new ByteArrayInputStream(new byte[] {1}), thumbnail);
+
+        service.uploadBatch("starter", UUID.randomUUID(), List.of(upload), 1, Instant.EPOCH);
+
+        verify(storage).put(org.mockito.ArgumentMatchers.eq(thumbnail.objectKey()), org.mockito.ArgumentMatchers.eq("image/png"),
+                org.mockito.ArgumentMatchers.eq(2L), any());
+        verify(records).save(any(PhotoRecord.class));
+    }
 }

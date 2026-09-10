@@ -44,7 +44,13 @@ public class PhotoUploadService {
         try {
             for (var upload : uploads) {
                 attemptedObjectKeys.add(upload.objectKey());
-                upload(userRef, verificationId, upload.objectKey(), upload.contentType(), upload.sizeBytes(), upload.stream(), uploadedAt);
+                storage.put(upload.objectKey(), upload.contentType(), upload.sizeBytes(), upload.stream());
+                if (upload.thumbnail() != null) {
+                    attemptedObjectKeys.add(upload.thumbnail().objectKey());
+                    storage.put(upload.thumbnail().objectKey(), "image/png", upload.thumbnail().bytes().length,
+                            new java.io.ByteArrayInputStream(upload.thumbnail().bytes()));
+                }
+                record(userRef, verificationId, upload.objectKey(), upload.contentType(), upload.sizeBytes(), uploadedAt);
             }
         } catch (RuntimeException exception) {
             for (var objectKey : attemptedObjectKeys) {
@@ -54,5 +60,11 @@ public class PhotoUploadService {
         }
     }
 
-    public record Upload(String objectKey, String contentType, long sizeBytes, long pixels, InputStream stream) {}
+    public record Upload(String objectKey, String contentType, long sizeBytes, long pixels, InputStream stream, Thumbnail thumbnail) {
+        public Upload(String objectKey, String contentType, long sizeBytes, long pixels, InputStream stream) {
+            this(objectKey, contentType, sizeBytes, pixels, stream, null);
+        }
+    }
+
+    public record Thumbnail(String objectKey, byte[] bytes) {}
 }
