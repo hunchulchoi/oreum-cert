@@ -17,7 +17,12 @@ public class PhotoUploadService {
     }
 
     public PhotoRecord record(String userRef, UUID verificationId, String objectKey, String contentType, long sizeBytes, Instant uploadedAt) {
-        var photo = PhotoRecord.create(userRef, verificationId, objectKey, contentType, sizeBytes, uploadedAt);
+        return record(userRef, verificationId, objectKey, contentType, sizeBytes, null, uploadedAt);
+    }
+
+    public PhotoRecord record(String userRef, UUID verificationId, String objectKey, String contentType,
+                              long sizeBytes, String contentHash, Instant uploadedAt) {
+        var photo = PhotoRecord.create(userRef, verificationId, objectKey, contentType, sizeBytes, contentHash, uploadedAt);
         records.save(photo);
         return photo;
     }
@@ -53,7 +58,8 @@ public class PhotoUploadService {
                     storage.put(upload.thumbnail().objectKey(), "image/png", upload.thumbnail().bytes().length,
                             new java.io.ByteArrayInputStream(upload.thumbnail().bytes()));
                 }
-                persistedRecords.add(record(userRef, verificationId, upload.objectKey(), upload.contentType(), upload.sizeBytes(), uploadedAt));
+                persistedRecords.add(record(userRef, verificationId, upload.objectKey(), upload.contentType(), upload.sizeBytes(),
+                        upload.contentHash(), uploadedAt));
             }
         } catch (RuntimeException exception) {
             for (var objectKey : attemptedObjectKeys) {
@@ -66,9 +72,13 @@ public class PhotoUploadService {
         }
     }
 
-    public record Upload(String objectKey, String contentType, long sizeBytes, long pixels, InputStream stream, Thumbnail thumbnail) {
+    public record Upload(String objectKey, String contentType, long sizeBytes, long pixels, InputStream stream,
+                         Thumbnail thumbnail, String contentHash) {
+        public Upload(String objectKey, String contentType, long sizeBytes, long pixels, InputStream stream, Thumbnail thumbnail) {
+            this(objectKey, contentType, sizeBytes, pixels, stream, thumbnail, null);
+        }
         public Upload(String objectKey, String contentType, long sizeBytes, long pixels, InputStream stream) {
-            this(objectKey, contentType, sizeBytes, pixels, stream, null);
+            this(objectKey, contentType, sizeBytes, pixels, stream, null, null);
         }
     }
 

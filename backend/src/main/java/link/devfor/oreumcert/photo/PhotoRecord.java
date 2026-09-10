@@ -17,15 +17,22 @@ public class PhotoRecord {
     @Column(name = "object_key") private String objectKey;
     @Column(name = "content_type") private String contentType;
     @Column(name = "size_bytes") private long sizeBytes;
+    @Column(name = "content_hash", length = 64) private String contentHash;
     @Column(name = "uploaded_at") private Instant uploadedAt;
     @Column(name = "expires_at") private Instant expiresAt;
 
     protected PhotoRecord() {}
 
     public static PhotoRecord create(String userRef, UUID verificationId, String objectKey, String contentType, long sizeBytes, Instant uploadedAt) {
+        return create(userRef, verificationId, objectKey, contentType, sizeBytes, null, uploadedAt);
+    }
+
+    public static PhotoRecord create(String userRef, UUID verificationId, String objectKey, String contentType,
+                                     long sizeBytes, String contentHash, Instant uploadedAt) {
         var record = new PhotoRecord();
         record.id = UUID.randomUUID(); record.userRef = userRef; record.verificationId = verificationId;
         record.objectKey = objectKey; record.contentType = contentType; record.sizeBytes = sizeBytes;
+        record.contentHash = contentHash;
         record.uploadedAt = uploadedAt; record.expiresAt = uploadedAt.plus(7, ChronoUnit.DAYS);
         return record;
     }
@@ -35,4 +42,5 @@ public class PhotoRecord {
     public UUID getVerificationId() { return verificationId; }
     public String getObjectKey() { return objectKey; }
     public String getContentType() { return contentType; }
+    public String getContentHash() { return contentHash; }
 }

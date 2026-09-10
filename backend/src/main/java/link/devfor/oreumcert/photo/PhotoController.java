@@ -63,6 +63,7 @@ public class PhotoController {
             var file = files.get(index);
             byte[] original = file.getBytes();
             contentTypes.requireMatches(file.getContentType(), new ByteArrayInputStream(original));
+            String contentHash = PhotoContentHash.sha256(original);
             long pixels;
             try (var dimensions = new ByteArrayInputStream(original)) { pixels = ImageDimensions.pixels(dimensions); }
             var violations = policy.validate(files.size(), 1, file.getContentType(), file.getSize(), pixels);
@@ -73,7 +74,7 @@ public class PhotoController {
             byte[] thumbnail = new ImageThumbnail().create(new ByteArrayInputStream(sanitized.bytes()));
             batch.add(new PhotoUploadService.Upload(key, sanitized.contentType(), sanitized.bytes().length, pixels,
                     new ByteArrayInputStream(sanitized.bytes()),
-                    new PhotoUploadService.Thumbnail(ThumbnailObjectKey.fromPhotoObjectKey(key), thumbnail)));
+                    new PhotoUploadService.Thumbnail(ThumbnailObjectKey.fromPhotoObjectKey(key), thumbnail), contentHash));
         }
         uploads.uploadBatch(userRef, verificationId, batch, coverIndex, Instant.now());
         workflow.transition(verificationId, VerificationStatus.PROCESSING, userRef, null, Instant.now());

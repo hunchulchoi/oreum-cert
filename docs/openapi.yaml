@@ -286,6 +286,14 @@ components:
         lastReason: { type: string, nullable: true }
         updatedAt: { type: string, format: date-time }
         location: { $ref: '#/components/schemas/LocationSummary' }
+        duplicatePhoto: { $ref: '#/components/schemas/DuplicatePhotoSummary' }
+    DuplicatePhotoSummary:
+      type: object
+      description: SHA-256 equality is a manual-review signal only; it neither identifies another member nor proves a visit.
+      required: [detected, matchedPhotoCount]
+      properties:
+        detected: { type: boolean }
+        matchedPhotoCount: { type: integer, format: int64, minimum: 0 }
     VerificationDecisionRequest:
       type: object
       required: [status, reason]
