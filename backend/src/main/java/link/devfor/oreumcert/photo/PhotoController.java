@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,7 +21,18 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/api/v1/verifications/{verificationId}/photos")
 public class PhotoController {
     private final PhotoUploadService uploads;
-    public PhotoController(PhotoUploadService uploads) { this.uploads = uploads; }
+    private final PhotoAccessService access;
+    public PhotoController(PhotoUploadService uploads, PhotoAccessService access) {
+        this.uploads = uploads;
+        this.access = access;
+    }
+
+    @GetMapping("/{photoId}/access-link")
+    public AccessLinkResponse accessLink(@RequestHeader(value = "X-Demo-User", defaultValue = "starter") String userRef,
+                                         @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
+                                         @PathVariable UUID verificationId, @PathVariable UUID photoId) {
+        return new AccessLinkResponse(access.link(photoId, verificationId, userRef, "admin".equals(role)));
+    }
 
     @PostMapping(consumes = "multipart/form-data")
     @ResponseStatus(HttpStatus.CREATED)
@@ -51,4 +63,5 @@ public class PhotoController {
         return new UploadResponse(files.size());
     }
     public record UploadResponse(int uploadedCount) {}
+    public record AccessLinkResponse(String url) {}
 }

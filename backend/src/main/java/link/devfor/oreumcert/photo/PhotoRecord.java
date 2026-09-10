@@ -30,6 +30,9 @@ public class PhotoRecord {
         return record;
     }
     public Instant getExpiresAt() { return expiresAt; }
+    public UUID getId() { return id; }
+    public String getUserRef() { return userRef; }
+    public UUID getVerificationId() { return verificationId; }
     public String getObjectKey() { return objectKey; }
     public String getContentType() { return contentType; }
 }
