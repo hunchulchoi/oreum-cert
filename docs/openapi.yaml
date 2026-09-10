@@ -1,0 +1,168 @@
+openapi: 3.0.3
+info:
+  title: Oreum Cert MVP API
+  version: 0.1.0
+  description: >-
+    Synthetic-data MVP contract. A qualified GPS result is only one input to final
+    verification and is not proof that device location cannot be manipulated.
+servers:
+  - url: https://oreum.devfor.link/api/v1
+  - url: http://localhost:8080/api/v1
+paths:
+  /oreums:
+    get:
+      operationId: listOreums
+      summary: Search synthetic demo oreums
+      parameters:
+        - { name: query, in: query, schema: { type: string } }
+        - { name: region, in: query, schema: { type: string } }
+        - { name: difficulty, in: query, schema: { type: string } }
+        - { name: theme, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: A page of synthetic oreums
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OreumPage' }
+  /oreums/{oreumId}:
+    get:
+      operationId: getOreum
+      parameters:
+        - $ref: '#/components/parameters/OreumId'
+      responses:
+        '200':
+          description: Oreum detail without private verification coordinates
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OreumDetail' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /oreums/{oreumId}/location-challenges:
+    post:
+      operationId: issueLocationChallenge
+      description: Issues a one-use, user-and-oreum-bound nonce valid for 120 seconds.
+      parameters:
+        - $ref: '#/components/parameters/OreumId'
+        - $ref: '#/components/parameters/DemoUser'
+      responses:
+        '200':
+          description: Challenge and active policy, excluding verification coordinates
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocationChallenge' }
+  /location-decisions:
+    post:
+      operationId: decideLocation
+      description: Calculates Haversine distance in memory and persists only rounded decision evidence.
+      parameters:
+        - $ref: '#/components/parameters/DemoUser'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 120 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LocationMeasurement' }
+      responses:
+        '200':
+          description: Privacy-minimized decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocationDecision' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+components:
+  parameters:
+    OreumId:
+      name: oreumId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    DemoUser:
+      name: X-Demo-User
+      in: header
+      schema: { type: string, default: starter }
+      description: Temporary demo-only identity; replaced by OREUM-4 authentication.
+  responses:
+    Problem:
+      description: RFC 9457 problem detail
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    OreumSummary:
+      type: object
+      required: [id, slug, name, region, difficulty, theme, summary, altitudeMeters, synthetic]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        region: { type: string }
+        difficulty: { type: string }
+        theme: { type: string }
+        summary: { type: string }
+        altitudeMeters: { type: integer }
+        synthetic: { type: boolean, enum: [true] }
+    OreumPage:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/OreumSummary' } }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer, format: int64, example: 100 }
+        totalPages: { type: integer }
+    OreumDetail:
+      type: object
+      required: [oreum, verificationPolicy]
+      properties:
+        oreum: { $ref: '#/components/schemas/OreumSummary' }
+        verificationPolicy:
+          type: object
+          required: [pointId, label, radiusMeters, policyVersion]
+          properties:
+            pointId: { type: string, format: uuid }
+            label: { type: string }
+            radiusMeters: { type: integer, example: 100 }
+            policyVersion: { type: integer, example: 1 }
+    LocationChallenge:
+      type: object
+      required: [nonce, expiresAt, radiusMeters, maxAccuracyMeters, maxAgeSeconds, policyVersion]
+      properties:
+        nonce: { type: string, minLength: 40 }
+        expiresAt: { type: string, format: date-time }
+        radiusMeters: { type: integer, example: 100 }
+        maxAccuracyMeters: { type: integer, example: 50 }
+        maxAgeSeconds: { type: integer, example: 60 }
+        policyVersion: { type: integer, example: 1 }
+    LocationMeasurement:
+      type: object
+      required: [nonce, latitude, longitude, accuracyMeters, measuredAt]
+      properties:
+        nonce: { type: string }
+        latitude: { type: number, format: double, minimum: -90, maximum: 90 }
+        longitude: { type: number, format: double, minimum: -180, maximum: 180 }
+        accuracyMeters: { type: number, format: double, minimum: 0 }
+        measuredAt: { type: string, format: date-time }
+    LocationDecision:
+      type: object
+      required: [verdict, reasonCode, distanceBucketMeters, accuracyBucketMeters, measuredAgeSeconds]
+      properties:
+        verdict: { type: string, enum: [QUALIFIED, OUT_OF_RANGE, REVIEW_REQUIRED] }
+        reasonCode: { type: string, enum: [WITHIN_POLICY, OUT_OF_RANGE, BOUNDARY_UNCERTAIN, LOW_ACCURACY, STALE_MEASUREMENT] }
+        distanceBucketMeters: { type: integer, multipleOf: 10 }
+        accuracyBucketMeters: { type: integer, multipleOf: 10 }
+        measuredAgeSeconds: { type: integer, format: int64 }
+    Problem:
+      type: object
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code: { type: string }

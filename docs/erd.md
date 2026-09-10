@@ -1,0 +1,56 @@
+# Oreum Cert ERD
+
+현재 Flyway 구현 범위는 `oreums`, `verification_points`, `location_challenges`입니다. 나머지는 OREUM-4/6/10/11/12에서 확장할 계약이며, 원본 GPS 좌표는 어떤 영속 엔티티에도 두지 않습니다.
+
+```mermaid
+erDiagram
+    MEMBERS ||--o{ SOCIAL_ACCOUNTS : maps
+    MEMBERS ||--o{ VERIFICATIONS : submits
+    OREUMS ||--o{ COURSES : offers
+    OREUMS ||--o{ VERIFICATION_POINTS : configures
+    MEMBERS ||--o{ LOCATION_CHALLENGES : requests
+    OREUMS ||--o{ LOCATION_CHALLENGES : targets
+    VERIFICATION_POINTS ||--o{ LOCATION_CHALLENGES : evaluates_against
+    VERIFICATIONS ||--|{ PHOTOS : contains
+    VERIFICATIONS ||--o{ PROCESSING_JOBS : processes
+    VERIFICATIONS ||--o{ DECISION_HISTORY : audits
+    MEMBERS ||--o{ MEMBER_BADGES : earns
+    BADGE_POLICIES ||--o{ MEMBER_BADGES : grants
+
+    OREUMS {
+      uuid id PK
+      string slug UK
+      string name
+      string region
+      string difficulty
+      string theme
+      int altitude_meters
+      int featured_rank
+      boolean synthetic
+    }
+    VERIFICATION_POINTS {
+      uuid id PK
+      uuid oreum_id FK
+      decimal latitude "server-only"
+      decimal longitude "server-only"
+      int radius_meters
+      int policy_version
+      boolean active
+    }
+    LOCATION_CHALLENGES {
+      uuid id PK
+      string user_ref
+      uuid oreum_id FK
+      uuid verification_point_id FK
+      string nonce_hash UK
+      timestamp expires_at
+      timestamp consumed_at
+      string idempotency_key
+      string verdict
+      int distance_bucket_meters
+      int accuracy_bucket_meters
+      int policy_version
+    }
+```
+
+위치 판정의 입력 좌표·측정 시각·원본 정확도는 계산 중 메모리에만 존재합니다. DB에는 10m 단위로 반올림한 거리·정확도 요약과 판정 사유만 저장합니다.

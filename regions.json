@@ -1,0 +1,13 @@
+{
+  "regions": [
+    {"id":"header","kind":"chrome","grid":"A0:J0","note":"compact wordmark and synthetic demo marker"},
+    {"id":"contour-surface","kind":"texture","grid":"A1:B2","note":"ink-black volcanic survey paper with faint contour lines and no text"},
+    {"id":"oreum-record","kind":"text","grid":"A1:C3","codeDrawn":true,"note":"selected synthetic oreum name, altitude, difficulty and field notes"},
+    {"id":"measurement-dial","kind":"chrome","grid":"C1:J5","container":true,"note":"one undivided circular survey instrument holding radial ticks, qualification ring and waypoint marker"},
+    {"id":"proximity-summary","kind":"text","grid":"A5:J5","codeDrawn":true,"note":"privacy-safe distance result and explanation"},
+    {"id":"verification-steps","kind":"chrome","grid":"A6:J7","note":"three evidence steps and active GPS state"},
+    {"id":"primary-action","kind":"control","grid":"A8:J8","note":"full-width primary location measurement action"},
+    {"id":"privacy-note","kind":"text","grid":"A9:J9","codeDrawn":true,"note":"location and photo retention privacy explanation"},
+    {"id":"bottom-navigation","kind":"chrome","grid":"A9:J9","note":"small fixed mobile navigation strip"}
+  ]
+}
