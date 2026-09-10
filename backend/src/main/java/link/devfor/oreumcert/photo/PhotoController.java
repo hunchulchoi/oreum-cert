@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import link.devfor.oreumcert.verification.VerificationUploadAuthorization;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,9 +23,11 @@ import org.springframework.web.multipart.MultipartFile;
 public class PhotoController {
     private final PhotoUploadService uploads;
     private final PhotoAccessService access;
-    public PhotoController(PhotoUploadService uploads, PhotoAccessService access) {
+    private final VerificationUploadAuthorization authorization;
+    public PhotoController(PhotoUploadService uploads, PhotoAccessService access, VerificationUploadAuthorization authorization) {
         this.uploads = uploads;
         this.access = access;
+        this.authorization = authorization;
     }
 
     @GetMapping("/{photoId}/access-link")
@@ -39,6 +42,7 @@ public class PhotoController {
     public UploadResponse upload(@RequestHeader(value = "X-Demo-User", defaultValue = "starter") String userRef,
                                  @PathVariable UUID verificationId, @RequestPart List<MultipartFile> files,
                                  @RequestParam int coverIndex) throws IOException {
+        authorization.requireOwnerCanUpload(userRef, verificationId);
         var batch = new java.util.ArrayList<PhotoUploadService.Upload>();
         var policy = new PhotoUploadPolicy();
         var sanitizer = new ImageSanitizer();

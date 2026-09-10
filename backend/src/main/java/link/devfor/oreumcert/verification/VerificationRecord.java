@@ -39,5 +39,6 @@ public class VerificationRecord {
 
     public VerificationStatus getStatus() { return status; }
     public UUID getId() { return id; }
+    public String getUserRef() { return userRef; }
     public String getLastReason() { return lastReason; }
 }
