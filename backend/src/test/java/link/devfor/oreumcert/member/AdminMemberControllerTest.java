@@ -2,6 +2,7 @@ package link.devfor.oreumcert.member;
 
 import java.time.Instant;
 import java.util.List;
+import link.devfor.oreumcert.auth.CurrentActor;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
@@ -30,7 +31,7 @@ class AdminMemberControllerTest {
         when(service.list(eq(null), any())).thenReturn(page);
 
         var controller = new AdminMemberController(service);
-        var result = controller.list("admin", null, 0, 20);
+        var result = controller.list(admin(), null, 0, 20);
 
         assertThat(result.items()).containsExactly(item);
         assertThat(result.totalElements()).isEqualTo(1);
@@ -41,7 +42,7 @@ class AdminMemberControllerTest {
     void refusesListToMembers() {
         var controller = new AdminMemberController(mock(AdminMemberService.class));
 
-        assertThatThrownBy(() -> controller.list("member", null, 0, 20))
+        assertThatThrownBy(() -> controller.list(member(), null, 0, 20))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
     }
@@ -58,7 +59,7 @@ class AdminMemberControllerTest {
                 .thenReturn(updatedItem);
 
         var controller = new AdminMemberController(service);
-        var response = controller.updateStatus("admin", "starter", request);
+        var response = controller.updateStatus(admin(), "starter", request);
 
         assertThat(response.status()).isEqualTo(MemberStatus.SUSPENDED);
         assertThat(response.suspensionReason()).isEqualTo("GPS 부정 조작 의심");
@@ -71,8 +72,10 @@ class AdminMemberControllerTest {
         var controller = new AdminMemberController(mock(AdminMemberService.class));
         var request = new AdminMemberController.StatusUpdateRequest(MemberStatus.SUSPENDED, "사유");
 
-        assertThatThrownBy(() -> controller.updateStatus("member", "starter", request))
+        assertThatThrownBy(() -> controller.updateStatus(member(), "starter", request))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
     }
+    private static CurrentActor admin() { return new CurrentActor("admin", MemberRole.ADMIN, false); }
+    private static CurrentActor member() { return new CurrentActor("starter", MemberRole.MEMBER, false); }
 }

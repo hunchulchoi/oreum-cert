@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.List;
+import link.devfor.oreumcert.auth.CurrentActor;
+import link.devfor.oreumcert.auth.CurrentActorArgument;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -12,7 +14,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,12 +31,12 @@ public class AdminMemberController {
 
     @GetMapping
     public MemberPage list(
-            @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
+            @CurrentActorArgument CurrentActor actor,
             @RequestParam(required = false) MemberStatus status,
             @RequestParam(defaultValue = "0") @jakarta.validation.constraints.Min(0) int page,
             @RequestParam(defaultValue = "20") @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(50) int size
     ) {
-        requireAdmin(role);
+        requireAdmin(actor);
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "userRef"));
         var result = memberService.list(status, pageable);
         return new MemberPage(
@@ -49,25 +50,25 @@ public class AdminMemberController {
 
     @GetMapping("/{userRef}")
     public AdminMemberService.AdminMemberItem detail(
-            @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
+            @CurrentActorArgument CurrentActor actor,
             @PathVariable String userRef
     ) {
-        requireAdmin(role);
+        requireAdmin(actor);
         return memberService.detail(userRef);
     }
 
     @PatchMapping("/{userRef}/status")
     public AdminMemberService.AdminMemberItem updateStatus(
-            @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
+            @CurrentActorArgument CurrentActor actor,
             @PathVariable String userRef,
             @Valid @RequestBody StatusUpdateRequest request
     ) {
-        requireAdmin(role);
+        requireAdmin(actor);
         return memberService.updateStatus(userRef, request.status(), request.reason(), Instant.now());
     }
 
-    private static void requireAdmin(String role) {
-        if (!"admin".equals(role)) {
+    private static void requireAdmin(CurrentActor actor) {
+        if (!actor.isAdmin()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자만 회원 상태를 관리할 수 있습니다.");
         }
     }
