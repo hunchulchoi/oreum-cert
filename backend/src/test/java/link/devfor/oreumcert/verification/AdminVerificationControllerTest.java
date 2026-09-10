@@ -17,7 +17,7 @@ class AdminVerificationControllerTest {
     void returnsReviewQueueOnlyToAdministrators() {
         var queue = mock(VerificationReviewQueueService.class);
         var item = new VerificationReviewQueueService.Item(UUID.randomUUID(), "starter", UUID.randomUUID(),
-                VerificationStatus.REVIEW_PENDING, null, Instant.EPOCH);
+                VerificationStatus.REVIEW_PENDING, null, Instant.EPOCH, null);
         when(queue.items(VerificationStatus.REVIEW_PENDING)).thenReturn(List.of(item));
         var controller = new AdminVerificationController(queue);
 
