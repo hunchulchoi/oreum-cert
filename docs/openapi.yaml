@@ -84,6 +84,19 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '410': { $ref: '#/components/responses/Problem' }
+  /me/verifications:
+    get:
+      operationId: listMyVerificationAlbums
+      summary: List the current member's verification status and private albums
+      description: Returns only the caller's records. GPS evidence is bucketed; raw device and verification-point coordinates are never returned. Photo URLs require the separate owner-checked access-link endpoint.
+      parameters:
+        - $ref: '#/components/parameters/DemoUser'
+      responses:
+        '200':
+          description: Current member's verification records, including a private photo album and review reason.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MyVerificationAlbum' } }
   /verifications/{verificationId}/photos:
     post:
       operationId: uploadVerificationPhotos
@@ -318,6 +331,34 @@ components:
         updatedAt: { type: string, format: date-time }
         location: { $ref: '#/components/schemas/LocationSummary' }
         duplicatePhoto: { $ref: '#/components/schemas/DuplicatePhotoSummary' }
+    MyVerificationAlbum:
+      type: object
+      required: [verificationId, oreumId, status, updatedAt, album]
+      properties:
+        verificationId: { type: string, format: uuid }
+        oreumId: { type: string, format: uuid }
+        status: { type: string, enum: [UPLOADED, PROCESSING, REVIEW_PENDING, APPROVED, REJECTED] }
+        reason:
+          type: string
+          nullable: true
+          description: The current waiting, rejection, approval, or re-review reason where present.
+        updatedAt: { type: string, format: date-time }
+        location:
+          allOf: [{ $ref: '#/components/schemas/LocationSummary' }]
+          nullable: true
+        album: { $ref: '#/components/schemas/VerificationPhotoAlbum' }
+    VerificationPhotoAlbum:
+      type: object
+      required: [photos]
+      properties:
+        photos: { type: array, items: { $ref: '#/components/schemas/VerificationPhotoReference' } }
+    VerificationPhotoReference:
+      type: object
+      required: [photoId, cover, contentType]
+      properties:
+        photoId: { type: string, format: uuid }
+        cover: { type: boolean, description: The single member-selected representative image for this verification. }
+        contentType: { type: string }
     DuplicatePhotoSummary:
       type: object
       description: SHA-256 equality is a manual-review signal only; it neither identifies another member nor proves a visit.

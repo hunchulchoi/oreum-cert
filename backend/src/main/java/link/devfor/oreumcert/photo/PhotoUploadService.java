@@ -57,14 +57,16 @@ public class PhotoUploadService {
     public void uploadBatch(String userRef, UUID verificationId, List<Upload> uploads, int coverIndex, Instant uploadedAt) {
         if (coverIndex < 1 || coverIndex > uploads.size()) throw new IllegalArgumentException("대표 사진은 정확히 1장이어야 합니다.");
         var policy = new PhotoUploadPolicy();
-        for (var upload : uploads) {
+        for (int index = 0; index < uploads.size(); index++) {
+            var upload = uploads.get(index);
             var violations = policy.validate(uploads.size(), 1, upload.contentType(), upload.sizeBytes(), upload.pixels());
             if (!violations.isEmpty()) throw new IllegalArgumentException(String.join(" ", violations));
         }
         var attemptedObjectKeys = new java.util.ArrayList<String>();
         var persistedRecords = new java.util.ArrayList<PhotoRecord>();
         try {
-            for (var upload : uploads) {
+            for (int index = 0; index < uploads.size(); index++) {
+                var upload = uploads.get(index);
                 attemptedObjectKeys.add(upload.objectKey());
                 storage.put(upload.objectKey(), upload.contentType(), upload.sizeBytes(), upload.stream());
                 if (upload.thumbnail() != null) {
@@ -73,7 +75,7 @@ public class PhotoUploadService {
                             new java.io.ByteArrayInputStream(upload.thumbnail().bytes()));
                 }
                 persistedRecords.add(record(userRef, verificationId, upload.objectKey(), upload.contentType(), upload.sizeBytes(),
-                        upload.contentHash(), uploadedAt));
+                        upload.contentHash(), index + 1 == coverIndex, uploadedAt));
             }
         } catch (RuntimeException exception) {
             for (var objectKey : attemptedObjectKeys) {
@@ -84,6 +86,13 @@ public class PhotoUploadService {
             }
             throw exception;
         }
+    }
+
+    private PhotoRecord record(String userRef, UUID verificationId, String objectKey, String contentType,
+                                long sizeBytes, String contentHash, boolean cover, Instant uploadedAt) {
+        var photo = PhotoRecord.create(userRef, verificationId, objectKey, contentType, sizeBytes, contentHash, cover, uploadedAt);
+        records.save(photo);
+        return photo;
     }
 
     public record Upload(String objectKey, String contentType, long sizeBytes, long pixels, InputStream stream,

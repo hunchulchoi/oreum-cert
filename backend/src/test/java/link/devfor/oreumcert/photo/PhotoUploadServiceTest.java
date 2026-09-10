@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.argThat;
 import java.io.ByteArrayInputStream;
 import java.time.Instant;
 import java.util.UUID;
@@ -137,5 +138,20 @@ class PhotoUploadServiceTest {
         verify(storage).put(org.mockito.ArgumentMatchers.eq(thumbnail.objectKey()), org.mockito.ArgumentMatchers.eq("image/png"),
                 org.mockito.ArgumentMatchers.eq(2L), any());
         verify(records).save(any(PhotoRecord.class));
+    }
+
+    @Test
+    void marksOnlyTheSelectedBatchPhotoAsCover() {
+        var records = mock(PhotoRecordRepository.class);
+        var service = new PhotoUploadService(records, mock(MinioPrivatePhotoStorage.class));
+        var first = new PhotoUploadService.Upload("private/verifications/a/01.jpg", "image/jpeg", 1, 1,
+                new ByteArrayInputStream(new byte[] {1}));
+        var second = new PhotoUploadService.Upload("private/verifications/a/02.jpg", "image/jpeg", 1, 1,
+                new ByteArrayInputStream(new byte[] {2}));
+
+        service.uploadBatch("starter", UUID.randomUUID(), List.of(first, second), 2, Instant.EPOCH);
+
+        verify(records).save(argThat(photo -> first.objectKey().equals(photo.getObjectKey()) && !photo.isCover()));
+        verify(records).save(argThat(photo -> second.objectKey().equals(photo.getObjectKey()) && photo.isCover()));
     }
 }
