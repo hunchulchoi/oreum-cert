@@ -24,4 +24,11 @@ public class PhotoUploadService {
         storage.put(objectKey, contentType, sizeBytes, stream);
         record(userRef, verificationId, objectKey, contentType, sizeBytes, uploadedAt);
     }
+
+    public void uploadChecked(String userRef, UUID verificationId, String objectKey, String contentType,
+                              long sizeBytes, long pixels, InputStream stream, Instant uploadedAt) {
+        var violations = new PhotoUploadPolicy().validate(1, 1, contentType, sizeBytes, pixels);
+        if (!violations.isEmpty()) throw new IllegalArgumentException(String.join(" ", violations));
+        upload(userRef, verificationId, objectKey, contentType, sizeBytes, stream, uploadedAt);
+    }
 }

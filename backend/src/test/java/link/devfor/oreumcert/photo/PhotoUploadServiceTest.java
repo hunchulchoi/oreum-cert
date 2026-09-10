@@ -3,6 +3,7 @@ package link.devfor.oreumcert.photo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.ArgumentMatchers.anyLong;
 import java.io.ByteArrayInputStream;
 import java.time.Instant;
@@ -28,5 +29,16 @@ class PhotoUploadServiceTest {
                 new ByteArrayInputStream(new byte[] {1, 2, 3}), Instant.EPOCH);
         verify(storage).put(any(), any(), anyLong(), any());
         verify(records).save(any(PhotoRecord.class));
+    }
+
+    @Test
+    void refusesInvalidPhotoBeforeCallingPrivateStorage() {
+        var records = mock(PhotoRecordRepository.class);
+        var storage = mock(MinioPrivatePhotoStorage.class);
+        var service = new PhotoUploadService(records, storage);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.uploadChecked("starter", UUID.randomUUID(),
+                "private/verifications/a/01.gif", "image/gif", 3, 10, new ByteArrayInputStream(new byte[] {1}), Instant.EPOCH))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(storage, never()).put(any(), any(), anyLong(), any());
     }
 }
