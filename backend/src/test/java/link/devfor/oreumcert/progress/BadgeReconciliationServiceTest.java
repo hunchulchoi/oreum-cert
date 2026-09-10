@@ -8,10 +8,6 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
-import java.util.stream.IntStream;
-import link.devfor.oreumcert.verification.VerificationRecordRepository;
-import link.devfor.oreumcert.verification.VerificationStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -19,13 +15,12 @@ class BadgeReconciliationServiceTest {
     @Test
     void locksUserAndAppliesOnlyTheBadgeDelta() {
         var jdbc = mock(JdbcTemplate.class);
-        var verifications = mock(VerificationRecordRepository.class);
-        var approvedOreums = IntStream.range(0, 10).mapToObj(ignored -> UUID.randomUUID()).toList();
-        when(verifications.findDistinctOreumIdsByUserRefAndStatus("starter", VerificationStatus.APPROVED)).thenReturn(approvedOreums);
+        var progress = mock(ProgressService.class);
+        when(progress.snapshot("starter")).thenReturn(new ProgressService.Snapshot(10, 100, List.of(1, 10)));
         when(jdbc.queryForObject(startsWith("select user_ref"), eq(String.class), eq("starter"))).thenReturn("starter");
         when(jdbc.queryForList(startsWith("select threshold"), eq(Integer.class), eq("starter"))).thenReturn(List.of(1, 30));
 
-        new BadgeReconciliationService(jdbc, verifications).reconcile("starter", Instant.EPOCH);
+        new BadgeReconciliationService(jdbc, progress).reconcile("starter", Instant.EPOCH);
 
         verify(jdbc).update(startsWith("insert into badge_reconciliation_locks"), eq("starter"));
         verify(jdbc).queryForObject(startsWith("select user_ref"), eq(String.class), eq("starter"));

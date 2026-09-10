@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 
 import java.time.Instant;
 import java.util.UUID;
+import link.devfor.oreumcert.progress.ProgressService;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -17,10 +18,21 @@ class VerificationControllerTest {
     void returnsOnlyCurrentUsersVerificationSummaries() {
         var query = mock(VerificationRecordQueryService.class);
         when(query.mine("starter")).thenReturn(java.util.List.of());
-        var controller = new VerificationController(mock(VerificationCreationService.class), mock(VerificationWorkflowService.class), query);
+        var controller = new VerificationController(mock(VerificationCreationService.class), mock(VerificationWorkflowService.class), query, mock(ProgressService.class));
 
         assertThat(controller.mine("starter")).isEmpty();
         verify(query).mine("starter");
+    }
+
+    @Test
+    void returnsTheSharedProgressSnapshotForCurrentUser() {
+        var progress = mock(ProgressService.class);
+        var snapshot = new ProgressService.Snapshot(2, 100, java.util.List.of(1));
+        when(progress.snapshot("starter")).thenReturn(snapshot);
+        var controller = new VerificationController(mock(VerificationCreationService.class), mock(VerificationWorkflowService.class),
+                mock(VerificationRecordQueryService.class), progress);
+
+        assertThat(controller.progress("starter")).isEqualTo(snapshot);
     }
 
     @Test
@@ -29,7 +41,7 @@ class VerificationControllerTest {
         var workflow = mock(VerificationWorkflowService.class);
         var record = VerificationRecord.create("starter", UUID.randomUUID(), Instant.EPOCH);
         when(creation.create(any(), any(), any())).thenReturn(record);
-        var controller = new VerificationController(creation, workflow, mock(VerificationRecordQueryService.class));
+        var controller = new VerificationController(creation, workflow, mock(VerificationRecordQueryService.class), mock(ProgressService.class));
 
         assertThat(controller.create("starter", record.getId()).status()).isEqualTo(VerificationStatus.UPLOADED);
         verify(creation).create(org.mockito.ArgumentMatchers.eq("starter"), org.mockito.ArgumentMatchers.eq(record.getId()),
@@ -44,7 +56,7 @@ class VerificationControllerTest {
         record.transitionTo(VerificationStatus.REVIEW_PENDING, null, Instant.EPOCH);
         record.transitionTo(VerificationStatus.APPROVED, "검토 완료", Instant.EPOCH);
         when(workflow.transition(any(), any(), any(), any(), any())).thenReturn(record);
-        var controller = new VerificationController(mock(VerificationCreationService.class), workflow, mock(VerificationRecordQueryService.class));
+        var controller = new VerificationController(mock(VerificationCreationService.class), workflow, mock(VerificationRecordQueryService.class), mock(ProgressService.class));
 
         assertThat(controller.transition("admin", "admin", UUID.randomUUID(),
                 new VerificationController.TransitionRequest(VerificationStatus.APPROVED, "검토 완료")).status())
@@ -53,7 +65,7 @@ class VerificationControllerTest {
 
     @Test
     void refusesNonAdminStatusChange() {
-        var controller = new VerificationController(mock(VerificationCreationService.class), mock(VerificationWorkflowService.class), mock(VerificationRecordQueryService.class));
+        var controller = new VerificationController(mock(VerificationCreationService.class), mock(VerificationWorkflowService.class), mock(VerificationRecordQueryService.class), mock(ProgressService.class));
         assertThatThrownBy(() -> controller.transition("starter", "member", UUID.randomUUID(),
                 new VerificationController.TransitionRequest(VerificationStatus.APPROVED, "검토 완료")))
                 .isInstanceOf(ResponseStatusException.class);

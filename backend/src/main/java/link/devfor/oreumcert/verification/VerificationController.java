@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.UUID;
+import link.devfor.oreumcert.progress.ProgressService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,16 +22,24 @@ public class VerificationController {
     private final VerificationCreationService creation;
     private final VerificationWorkflowService workflow;
     private final VerificationRecordQueryService query;
-    public VerificationController(VerificationCreationService creation, VerificationWorkflowService workflow, VerificationRecordQueryService query) {
+    private final ProgressService progress;
+    public VerificationController(VerificationCreationService creation, VerificationWorkflowService workflow,
+                                  VerificationRecordQueryService query, ProgressService progress) {
         this.creation = creation;
         this.workflow = workflow;
         this.query = query;
+        this.progress = progress;
     }
 
     @GetMapping("/me/verifications")
     public java.util.List<VerificationRecordQueryService.Summary> mine(
             @RequestHeader(value = "X-Demo-User", defaultValue = "starter") String userRef) {
         return query.mine(userRef);
+    }
+
+    @GetMapping("/me/progress")
+    public ProgressService.Snapshot progress(@RequestHeader(value = "X-Demo-User", defaultValue = "starter") String userRef) {
+        return progress.snapshot(userRef);
     }
 
     @PostMapping("/oreums/{oreumId}/verifications")
