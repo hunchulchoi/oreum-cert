@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,9 +20,17 @@ import org.springframework.web.server.ResponseStatusException;
 public class VerificationController {
     private final VerificationCreationService creation;
     private final VerificationWorkflowService workflow;
-    public VerificationController(VerificationCreationService creation, VerificationWorkflowService workflow) {
+    private final VerificationRecordQueryService query;
+    public VerificationController(VerificationCreationService creation, VerificationWorkflowService workflow, VerificationRecordQueryService query) {
         this.creation = creation;
         this.workflow = workflow;
+        this.query = query;
+    }
+
+    @GetMapping("/me/verifications")
+    public java.util.List<VerificationRecordQueryService.Summary> mine(
+            @RequestHeader(value = "X-Demo-User", defaultValue = "starter") String userRef) {
+        return query.mine(userRef);
     }
 
     @PostMapping("/oreums/{oreumId}/verifications")
