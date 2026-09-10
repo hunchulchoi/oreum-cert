@@ -4,8 +4,21 @@ set -euo pipefail
 base_url="${1:-https://oreum.devfor.link}"
 oreum_id="44e5bef2-cd38-a65e-7eec-5a7b15c07b63"
 
-health="$(curl --silent --show-error --fail "$base_url/actuator/health")"
-[[ "$health" == *'"status":"UP"'* ]]
+wait_for_json_marker() {
+  local url="$1" marker="$2" response attempt
+  for attempt in 1 2 3 4 5 6; do
+    response="$(curl --silent --show-error --fail "$url" || true)"
+    if [[ "$response" == *"$marker"* ]]; then
+      printf '%s' "$response"
+      return 0
+    fi
+    sleep 5
+  done
+  printf 'Timed out waiting for JSON marker %s from %s\n' "$marker" "$url" >&2
+  return 1
+}
+
+health="$(wait_for_json_marker "$base_url/actuator/health" '"status":"UP"')"
 
 oreums="$(curl --silent --show-error --fail "$base_url/api/v1/oreums?size=2")"
 [[ "$oreums" == *'"totalItems":100'* ]]
