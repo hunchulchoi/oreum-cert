@@ -15,12 +15,23 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
-@RequestMapping("/api/v1/verifications")
+@RequestMapping("/api/v1")
 public class VerificationController {
+    private final VerificationCreationService creation;
     private final VerificationWorkflowService workflow;
-    public VerificationController(VerificationWorkflowService workflow) { this.workflow = workflow; }
+    public VerificationController(VerificationCreationService creation, VerificationWorkflowService workflow) {
+        this.creation = creation;
+        this.workflow = workflow;
+    }
 
-    @PostMapping("/{verificationId}/status")
+    @PostMapping("/oreums/{oreumId}/verifications")
+    public CreationResponse create(@RequestHeader(value = "X-Demo-User", defaultValue = "starter") String userRef,
+                                   @PathVariable UUID oreumId) {
+        var record = creation.create(userRef, oreumId, Instant.now());
+        return new CreationResponse(record.getId(), record.getStatus());
+    }
+
+    @PostMapping("/verifications/{verificationId}/status")
     public TransitionResponse transition(@RequestHeader(value = "X-Demo-User", defaultValue = "starter") String actorRef,
                                          @RequestHeader(value = "X-Demo-Role", defaultValue = "member") String role,
                                          @PathVariable UUID verificationId, @Valid @RequestBody TransitionRequest request) {
@@ -30,4 +41,5 @@ public class VerificationController {
     }
     public record TransitionRequest(@NotNull VerificationStatus status, @NotBlank String reason) {}
     public record TransitionResponse(VerificationStatus status) {}
+    public record CreationResponse(UUID verificationId, VerificationStatus status) {}
 }
