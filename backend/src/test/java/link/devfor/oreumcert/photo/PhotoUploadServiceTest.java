@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import java.io.ByteArrayInputStream;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class PhotoUploadServiceTest {
@@ -38,6 +39,20 @@ class PhotoUploadServiceTest {
         var service = new PhotoUploadService(records, storage);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.uploadChecked("starter", UUID.randomUUID(),
                 "private/verifications/a/01.gif", "image/gif", 3, 10, new ByteArrayInputStream(new byte[] {1}), Instant.EPOCH))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(storage, never()).put(any(), any(), anyLong(), any());
+    }
+
+    @Test
+    void validatesEveryPhotoBeforeStartingABatch() {
+        var records = mock(PhotoRecordRepository.class);
+        var storage = mock(MinioPrivatePhotoStorage.class);
+        var service = new PhotoUploadService(records, storage);
+        var valid = new PhotoUploadService.Upload("private/verifications/a/01.jpg", "image/jpeg", 1, 1,
+                new ByteArrayInputStream(new byte[] {1}));
+        var invalid = new PhotoUploadService.Upload("private/verifications/a/02.gif", "image/gif", 1, 1,
+                new ByteArrayInputStream(new byte[] {1}));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.uploadBatch("starter", UUID.randomUUID(), List.of(valid, invalid), 1, Instant.EPOCH))
                 .isInstanceOf(IllegalArgumentException.class);
         verify(storage, never()).put(any(), any(), anyLong(), any());
     }

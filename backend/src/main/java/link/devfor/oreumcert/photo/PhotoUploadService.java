@@ -3,6 +3,7 @@ package link.devfor.oreumcert.photo;
 import java.time.Instant;
 import java.io.InputStream;
 import java.util.UUID;
+import java.util.List;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -31,4 +32,16 @@ public class PhotoUploadService {
         if (!violations.isEmpty()) throw new IllegalArgumentException(String.join(" ", violations));
         upload(userRef, verificationId, objectKey, contentType, sizeBytes, stream, uploadedAt);
     }
+
+    public void uploadBatch(String userRef, UUID verificationId, List<Upload> uploads, int coverIndex, Instant uploadedAt) {
+        if (coverIndex < 1 || coverIndex > uploads.size()) throw new IllegalArgumentException("대표 사진은 정확히 1장이어야 합니다.");
+        var policy = new PhotoUploadPolicy();
+        for (var upload : uploads) {
+            var violations = policy.validate(uploads.size(), 1, upload.contentType(), upload.sizeBytes(), upload.pixels());
+            if (!violations.isEmpty()) throw new IllegalArgumentException(String.join(" ", violations));
+        }
+        for (var upload : uploads) upload(userRef, verificationId, upload.objectKey(), upload.contentType(), upload.sizeBytes(), upload.stream(), uploadedAt);
+    }
+
+    public record Upload(String objectKey, String contentType, long sizeBytes, long pixels, InputStream stream) {}
 }
