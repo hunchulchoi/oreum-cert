@@ -26,6 +26,10 @@ oreums="$(curl --silent --show-error --fail "$base_url/api/v1/oreums?size=2")"
 [[ "$oreums" == *'"totalItems":100'* ]]
 [[ "$oreums" == *'"synthetic":true'* ]]
 
+unauthenticated_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  -X POST "$base_url/api/v1/oreums/$oreum_id/location-challenges")"
+[[ "$unauthenticated_status" == "401" ]]
+
 login="$(curl --silent --show-error --fail \
   --cookie-jar "$cookie_jar" \
   -X POST \
