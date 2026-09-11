@@ -127,16 +127,26 @@ const App = {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(challengeId.value ? { locationChallengeId: challengeId.value } : {})
         })
-        if (!created.ok) throw new Error('verification creation failed')
+        if (!created.ok) {
+          const problem = await created.json().catch(() => null) as { code?: string } | null
+          if (created.status === 403 && problem?.code === 'MEMBER_SUSPENDED') throw new Error('member suspended')
+          throw new Error('verification creation failed')
+        }
         const verification = await created.json()
         const form = new FormData()
         photos.value.forEach(photo => form.append('files', photo))
         form.append('coverIndex', '1')
         const uploaded = await fetch(`/api/v1/verifications/${verification.verificationId}/photos`, { method: 'POST', body: form })
-        if (!uploaded.ok) throw new Error('photo upload failed')
+        if (!uploaded.ok) {
+          const problem = await uploaded.json().catch(() => null) as { code?: string } | null
+          if (uploaded.status === 403 && problem?.code === 'MEMBER_SUSPENDED') throw new Error('member suspended')
+          throw new Error('photo upload failed')
+        }
         uploadStatus.value = '사진을 비공개로 저장했습니다. 검토 대기 상태로 처리됩니다.'
-      } catch {
-        uploadStatus.value = '사진을 제출하지 못했습니다. 형식·용량을 확인한 뒤 다시 시도해 주세요.'
+      } catch (error) {
+        uploadStatus.value = error instanceof Error && error.message === 'member suspended'
+          ? '현재 계정은 인증과 사진 제출을 할 수 없습니다. 계정 상태를 확인해 주세요.'
+          : '사진을 제출하지 못했습니다. 형식·용량을 확인한 뒤 다시 시도해 주세요.'
       } finally {
         uploadBusy.value = false
       }

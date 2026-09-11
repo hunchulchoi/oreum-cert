@@ -228,3 +228,47 @@ test('allows a fresh location challenge retry after a decision response failure'
   await expect(page.locator('#photos')).toBeVisible()
   expect(challengeNumber).toBe(2)
 })
+
+test('explains when a suspended member cannot submit photos after location approval', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (success: PositionCallback) => success({
+          coords: { latitude: 33.52, longitude: 126.83, accuracy: 10 },
+          timestamp: Date.now(),
+        } as GeolocationPosition),
+      },
+    })
+  })
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+  }))
+  await page.route('**/api/v1/oreums/oreum-1/location-challenges', route => route.fulfill({
+    json: { id: 'challenge-1', nonce: 'nonce-1' },
+  }))
+  await page.route('**/api/v1/location-decisions', route => route.fulfill({
+    json: { verdict: 'QUALIFIED', distanceBucketMeters: 20 },
+  }))
+  await page.route('**/api/v1/oreums/oreum-1/verifications', route => route.fulfill({
+    status: 403,
+    json: { code: 'MEMBER_SUSPENDED' },
+  }))
+  let photoUploadRequested = false
+  await page.route('**/api/v1/verifications/*/photos', route => {
+    photoUploadRequested = true
+    return route.fulfill({ status: 201, json: { uploadedCount: 1 } })
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.locator('#photos').setInputFiles({
+    name: 'proof.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from('photo'),
+  })
+  await page.getByRole('button', { name: '사진 제출하기' }).click()
+
+  await expect(page.getByText('현재 계정은 인증과 사진 제출을 할 수 없습니다. 계정 상태를 확인해 주세요.')).toBeVisible()
+  expect(photoUploadRequested).toBe(false)
+})
