@@ -39,7 +39,12 @@ const App = {
       locationPermissionDenied.value = false
       status.value = '위치 권한을 확인하는 중입니다.'
       try {
-        const challenge = await (await fetch(`/api/v1/oreums/${oreum.value.id}/location-challenges`, { method: 'POST' })).json()
+        const challengeResponse = await fetch(`/api/v1/oreums/${oreum.value.id}/location-challenges`, { method: 'POST' })
+        if (!challengeResponse.ok) {
+          status.value = '위치 인증을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+          return
+        }
+        const challenge = await challengeResponse.json()
         challengeId.value = challenge.id
         const position = await new Promise<GeolocationPosition>((resolve, reject) =>
           navigator.geolocation

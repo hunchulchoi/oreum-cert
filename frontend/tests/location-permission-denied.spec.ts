@@ -63,3 +63,20 @@ test('does not unlock photo submission when the location decision API fails', as
   await expect(page.getByText('위치 인증 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeVisible()
   await expect(page.locator('#photos')).toBeHidden()
 })
+
+test('explains a location challenge API failure without showing a permission modal', async ({ page }) => {
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+  }))
+  await page.route('**/api/v1/oreums/oreum-1/location-challenges', route => route.fulfill({
+    status: 503,
+    json: { code: 'LOCATION_CHALLENGE_UNAVAILABLE' },
+  }))
+
+  await page.goto('/')
+  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+
+  await expect(page.getByText('위치 인증을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeVisible()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(page.locator('#photos')).toBeHidden()
+})
