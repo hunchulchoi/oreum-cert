@@ -143,6 +143,28 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '410': { $ref: '#/components/responses/Problem' }
+  /oreums/{oreumId}/verifications:
+    post:
+      operationId: createVerification
+      summary: Create or resume the caller's active verification for an oreum
+      description: When supplied, locationChallengeId must be the caller's consumed decision for this oreum and cannot be OUT_OF_RANGE. A current UPLOADED, PROCESSING, or REVIEW_PENDING verification is returned instead of creating a duplicate.
+      parameters:
+        - $ref: '#/components/parameters/OreumId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerificationCreationRequest' }
+      responses:
+        '200':
+          description: Created or existing active verification ready for private photo upload.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerificationCreationResponse' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /me/verifications:
     get:
       operationId: listMyVerificationAlbums
@@ -395,6 +417,20 @@ components:
         accuracyBucketMeters: { type: integer, multipleOf: 10 }
         measuredAgeSeconds: { type: integer, format: int64 }
         policyVersion: { type: integer }
+    VerificationCreationRequest:
+      type: object
+      properties:
+        locationChallengeId:
+          type: string
+          format: uuid
+          nullable: true
+          description: A consumed location decision belonging to the caller and oreum, when location evidence is available.
+    VerificationCreationResponse:
+      type: object
+      required: [verificationId, status]
+      properties:
+        verificationId: { type: string, format: uuid }
+        status: { type: string, enum: [UPLOADED, PROCESSING, REVIEW_PENDING, APPROVED, REJECTED] }
     VerificationReviewItem:
       type: object
       properties:
