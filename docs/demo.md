@@ -45,6 +45,14 @@ curl --fail --show-error --request POST \
 
 승인 뒤에는 `GET /api/v1/me/progress`로 승인 오름 수와 배지 변화를 확인합니다. 반려 또는 재심사로 되돌리면 해당 상태 전이와 감사 이력이 남고, 승인으로 얻은 배지는 다시 계산됩니다.
 
+## 종단간 합성 스모크
+
+동일 흐름을 사람이 수동으로 입력하지 않고 확인하려면 다음 스크립트를 실행한다. 매 실행마다 새 DEMO 회원과 EXIF·인물·위치 정보가 없는 1px PNG를 만들고, 위치 판정·비공개 사진·관리자 승인·진행률/1개 배지까지 검증한다. 합성 검증 기록과 사진을 생성하므로 DEMO 환경에서만 실행한다.
+
+```bash
+bash tests/acceptance-flow-smoke.sh https://oreum.devfor.link
+```
+
 ## 인수 확인표
 
 | 확인 항목 | 기대 결과 |

@@ -1,6 +1,8 @@
 package link.devfor.oreumcert.progress;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.HashSet;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -25,7 +27,8 @@ public class BadgeReconciliationService {
         var current = new HashSet<>(jdbc.queryForList("select threshold from user_badges where user_ref = ?", Integer.class, userRef));
         var change = reconciliationPolicy.reconcile(current, desired);
         for (var threshold : change.grant()) {
-            jdbc.update("insert into user_badges (user_ref, threshold, granted_at) values (?, ?, ?) on conflict do nothing", userRef, threshold, changedAt);
+            jdbc.update("insert into user_badges (user_ref, threshold, granted_at) values (?, ?, ?) on conflict do nothing",
+                    userRef, threshold, OffsetDateTime.ofInstant(changedAt, ZoneOffset.UTC));
         }
         for (var threshold : change.revoke()) {
             jdbc.update("delete from user_badges where user_ref = ? and threshold = ?", userRef, threshold);
