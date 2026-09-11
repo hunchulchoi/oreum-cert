@@ -218,6 +218,36 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /verifications/{verificationId}/photos/{photoId}/access-link:
+    get:
+      operationId: getVerificationPhotoAccessLink
+      summary: Issue a 120-second private original-photo access link for its owner or an administrator
+      parameters:
+        - $ref: '#/components/parameters/VerificationId'
+        - $ref: '#/components/parameters/PhotoId'
+      responses:
+        '200':
+          description: Short-lived private object access URL.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhotoAccessLink' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /verifications/{verificationId}/photos/{photoId}/thumbnail-access-link:
+    get:
+      operationId: getVerificationPhotoThumbnailAccessLink
+      summary: Issue a 120-second private thumbnail access link for its owner or an administrator
+      parameters:
+        - $ref: '#/components/parameters/VerificationId'
+        - $ref: '#/components/parameters/PhotoId'
+      responses:
+        '200':
+          description: Short-lived private thumbnail object access URL.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PhotoAccessLink' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /admin/verifications:
     get:
       operationId: listVerificationReviewQueue
@@ -317,6 +347,11 @@ components:
       schema: { type: string, format: uuid }
     VerificationId:
       name: verificationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PhotoId:
+      name: photoId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -503,6 +538,11 @@ components:
       required: [uploadedCount]
       properties:
         uploadedCount: { type: integer, minimum: 1, maximum: 10 }
+    PhotoAccessLink:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, format: uri, description: Private object URL that expires after 120 seconds. }
     VerificationDecisionRequest:
       type: object
       required: [status, reason]
