@@ -76,7 +76,11 @@ const App = {
           ? (error as { code?: unknown }).code
           : undefined
         locationPermissionDenied.value = code === 1
-        status.value = '위치를 가져오지 못했습니다. 브라우저 위치 권한을 허용한 뒤 다시 시도해 주세요.'
+        status.value = code === 1
+          ? '위치를 가져오지 못했습니다. 브라우저 위치 권한을 허용한 뒤 다시 시도해 주세요.'
+          : code === 3
+            ? '위치 측정 시간이 초과되었습니다. 신호가 좋은 곳에서 다시 시도해 주세요.'
+            : '위치를 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.'
       } finally {
         busy.value = false
       }

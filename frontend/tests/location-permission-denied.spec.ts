@@ -80,3 +80,27 @@ test('explains a location challenge API failure without showing a permission mod
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.locator('#photos')).toBeHidden()
 })
+
+test('explains a geolocation timeout without showing a permission modal', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (_success: PositionCallback, failure: PositionErrorCallback) => failure({ code: 3 } as GeolocationPositionError),
+      },
+    })
+  })
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+  }))
+  await page.route('**/api/v1/oreums/oreum-1/location-challenges', route => route.fulfill({
+    json: { id: 'challenge-1', nonce: 'nonce-1' },
+  }))
+
+  await page.goto('/')
+  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+
+  await expect(page.getByText('위치 측정 시간이 초과되었습니다. 신호가 좋은 곳에서 다시 시도해 주세요.')).toBeVisible()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(page.locator('#photos')).toBeHidden()
+})
