@@ -15,6 +15,7 @@
   nav b { font-size:31px; gap:10px; }
   nav span { font-size:17px; }
 }
+.position-chip{min-height:44px}
 /* Location permission recovery */
 .permission-modal {
   position: fixed;
