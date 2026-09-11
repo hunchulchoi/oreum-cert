@@ -190,6 +190,7 @@ test('unlocks photo submission after a qualified location decision', async ({ pa
 
   await expect(page.getByText('인증 기준을 충족했습니다 · 거리 20m')).toBeVisible()
   await expect(page.locator('#photos')).toBeVisible()
+  await expect(page.getByRole('button', { name: '위치 인증 완료' })).toBeDisabled()
 })
 
 test('allows a fresh location challenge retry after a decision response failure', async ({ page }) => {

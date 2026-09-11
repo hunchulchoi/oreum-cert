@@ -34,7 +34,7 @@ const App = {
     })
 
     async function measure() {
-      if (!oreum.value) return
+      if (!oreum.value || busy.value || measured.value) return
       busy.value = true
       locationPermissionDenied.value = false
       status.value = '위치 권한을 확인하는 중입니다.'
@@ -110,6 +110,7 @@ const App = {
     }
 
     async function submitPhotos() {
+      if (uploadBusy.value) return
       if (!oreum.value || !photos.value.length) {
         uploadStatus.value = '대표 사진을 포함해 1~10장을 선택해 주세요.'
         return
@@ -169,15 +170,15 @@ const App = {
             <span class="compass north">N</span><span class="compass west">W</span><span class="compass east">E</span><span class="compass south">S</span>
             <div class="outer-ring"></div><div class="inner-ring"></div><div class="mountain">▲<small>{{ oreum?.name || '새별오름' }}<br>{{ oreum?.altitudeMeters || 519 }}m</small></div><div class="target"><i></i><b>{{ measured ? '0m' : '68m' }}</b></div><strong class="radius">100m<small>인증 기준</small></strong>
           </div>
-          <button class="position-chip" @click="measure" :disabled="busy || !oreum">⌾ 내 위치</button>
+          <button class="position-chip" @click="measure" :disabled="busy || measured || !oreum">⌾ 내 위치</button>
         </section>
-        <section class="result"><span class="info">i</span><div><b>{{ measured ? '위치 판정 결과' : '현재 인증 지점 근처에 있습니다.' }}</b><p>{{ status }}</p></div><strong>{{ measured ? '완료' : '68m' }}<small>{{ measured ? '' : '목표 지점까지' }}</small></strong></section>
+        <section class="result" aria-live="polite"><span class="info">i</span><div><b>{{ measured ? '위치 판정 결과' : '현재 인증 지점 근처에 있습니다.' }}</b><p>{{ status }}</p></div><strong>{{ measured ? '완료' : '68m' }}<small>{{ measured ? '' : '목표 지점까지' }}</small></strong></section>
         <section class="steps"><div class="steps-heading"><h2>인증 진행 상황</h2><p>오름 인증은 이렇게 진행돼요.</p></div><div class="step-line"><i></i><i></i></div><article class="active"><b>1</b><span class="step-icon">⌾</span><strong>GPS 위치 확인</strong><em>확인 완료</em></article><article :class="{ active: measured }"><b>2</b><span class="step-icon">▣</span><strong>현장 사진 촬영</strong><em>{{ measured ? '사진을 첨부해요' : '곧 진행돼요' }}</em></article><article><b>3</b><span class="step-icon">▤</span><strong>간단한 한 줄 리뷰</strong><em>곧 진행돼요</em></article></section>
-        <button class="primary-action" @click="measure" :disabled="busy || !oreum">{{ busy ? '위치 측정 중…' : '⌾ 인증 지점 확인  →' }}</button>
+        <button class="primary-action" @click="measure" :disabled="busy || measured || !oreum">{{ busy ? '위치 측정 중…' : measured ? '위치 인증 완료' : '⌾ 인증 지점 확인  →' }}</button>
         <p class="privacy">▣ 이용자의 위치와 촬영한 사진은 오름 인증 목적으로만 사용되며, 안전하게 보호됩니다.</p>
         <nav><b>⌂<span>오름하기</span></b><b>⌑<span>기록하기</span></b><b>△<span>나의 오름</span></b><b>☰<span>더보기</span></b></nav>
       </section>
-      <section v-if="measured" class="photo-submit"><label for="photos">현장 사진 <small>JPEG · PNG · WebP / 장당 10MB · 최대 10장</small></label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple @change="selectPhotos"><p>{{ uploadStatus || '대표 사진은 첫 번째로 선택한 사진입니다. EXIF 위치 정보는 제거해 비공개 보관합니다.' }}</p><button @click="submitPhotos" :disabled="uploadBusy || !photos.length">{{ uploadBusy ? '사진 제출 중…' : '사진 제출하기' }}</button></section>
+      <section v-if="measured" class="photo-submit"><label for="photos">현장 사진 <small>JPEG · PNG · WebP / 장당 10MB · 최대 10장</small></label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple @change="selectPhotos"><p aria-live="polite">{{ uploadStatus || '대표 사진은 첫 번째로 선택한 사진입니다. EXIF 위치 정보는 제거해 비공개 보관합니다.' }}</p><button @click="submitPhotos" :disabled="uploadBusy || !photos.length">{{ uploadBusy ? '사진 제출 중…' : '사진 제출하기' }}</button></section>
     </main>`
 }
 
