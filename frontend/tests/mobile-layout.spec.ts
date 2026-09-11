@@ -33,11 +33,27 @@ test('keeps the location-permission modal close control at a 44px touch target',
 
   await page.goto('/')
   await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
 
   const closeButton = page.getByRole('button', { name: '안내 닫기' })
   await expect(closeButton).toBeVisible()
   await expect.poll(async () => (await closeButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
   await expect.poll(async () => (await closeButton.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44)
+})
+
+test('keeps the mobile permission preflight within 360px with a usable request action', async ({ page }) => {
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+  }))
+
+  await page.goto('/')
+  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+
+  const dialog = page.getByRole('dialog', { name: '위치 인증 전에 확인해 주세요' })
+  const requestButton = dialog.getByRole('button', { name: '위치 권한 요청하기' })
+  await expect(dialog).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
+  await expect.poll(async () => (await requestButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
 })
 
 test('keeps the primary certification action inside a 430px viewport', async ({ page }) => {
