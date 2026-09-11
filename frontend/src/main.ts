@@ -57,6 +57,10 @@ const App = {
             measuredAt: new Date(position.timestamp).toISOString()
           })
         })
+        if (!response.ok) {
+          status.value = '위치 인증 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+          return
+        }
         const decision = await response.json()
         measured.value = true
         status.value = decision.verdict === 'QUALIFIED'

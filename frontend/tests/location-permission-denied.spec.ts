@@ -33,3 +33,33 @@ test('shows a recoverable modal when the browser denies location permission', as
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
 })
+
+test('does not unlock photo submission when the location decision API fails', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (success: PositionCallback) => success({
+          coords: { latitude: 33.52, longitude: 126.83, accuracy: 10 },
+          timestamp: Date.now(),
+        } as GeolocationPosition),
+      },
+    })
+  })
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+  }))
+  await page.route('**/api/v1/oreums/oreum-1/location-challenges', route => route.fulfill({
+    json: { id: 'challenge-1', nonce: 'nonce-1' },
+  }))
+  await page.route('**/api/v1/location-decisions', route => route.fulfill({
+    status: 422,
+    json: { code: 'LOCATION_DECISION_REJECTED' },
+  }))
+
+  await page.goto('/')
+  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+
+  await expect(page.getByText('위치 인증 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeVisible()
+  await expect(page.locator('#photos')).toBeHidden()
+})
