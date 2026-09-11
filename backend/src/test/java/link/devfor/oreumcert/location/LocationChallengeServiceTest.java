@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -67,6 +68,23 @@ class LocationChallengeServiceTest {
                 .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(410));
     }
 
+    @Test
+    void blocksDemoLocationChallengeAndDecisionEndpointsOutsideDemoMode() {
+        var challenges = mock(LocationChallengeRepository.class);
+        var points = mock(VerificationPointRepository.class);
+        var service = new LocationChallengeService(challenges, points, mock(LocationDecisionPolicy.class), productionProperties());
+
+        assertThatThrownBy(() -> service.issue("member", UUID.randomUUID()))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(() -> service.evaluate("member", "attempt-1",
+                new LocationChallengeService.DecisionRequest("nonce", 33.5, 126.5, 5, Instant.now())))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(403));
+
+        verifyNoInteractions(challenges, points);
+    }
+
     private static String sha256(String value) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
@@ -78,5 +96,9 @@ class LocationChallengeServiceTest {
 
     private static OreumProperties properties() {
         return new OreumProperties(true, new OreumProperties.Location(50, 60, 120), null);
+    }
+
+    private static OreumProperties productionProperties() {
+        return new OreumProperties(false, new OreumProperties.Location(50, 60, 120), null);
     }
 }
