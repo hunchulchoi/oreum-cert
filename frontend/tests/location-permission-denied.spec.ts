@@ -191,3 +191,39 @@ test('unlocks photo submission after a qualified location decision', async ({ pa
   await expect(page.getByText('인증 기준을 충족했습니다 · 거리 20m')).toBeVisible()
   await expect(page.locator('#photos')).toBeVisible()
 })
+
+test('allows a fresh location challenge retry after a decision response failure', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (success: PositionCallback) => success({
+          coords: { latitude: 33.52, longitude: 126.83, accuracy: 10 },
+          timestamp: Date.now(),
+        } as GeolocationPosition),
+      },
+    })
+  })
+  let challengeNumber = 0
+  let decisionNumber = 0
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+  }))
+  await page.route('**/api/v1/oreums/oreum-1/location-challenges', route => route.fulfill({
+    json: { id: `challenge-${++challengeNumber}`, nonce: `nonce-${challengeNumber}` },
+  }))
+  await page.route('**/api/v1/location-decisions', route => route.fulfill(decisionNumber++ === 0
+    ? { status: 503, json: { code: 'RESPONSE_LOST' } }
+    : { json: { verdict: 'QUALIFIED', distanceMeters: 20 } }))
+
+  await page.goto('/')
+  const action = page.getByRole('button', { name: /인증 지점 확인/ })
+  await action.click()
+  await expect(page.getByText('위치 인증 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeVisible()
+  await expect(action).toBeEnabled()
+
+  await action.click()
+  await expect(page.getByText('인증 기준을 충족했습니다 · 거리 20m')).toBeVisible()
+  await expect(page.locator('#photos')).toBeVisible()
+  expect(challengeNumber).toBe(2)
+})
