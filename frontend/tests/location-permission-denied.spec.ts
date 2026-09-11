@@ -32,6 +32,7 @@ test('shows a recoverable modal when the browser denies location permission', as
 
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
+  await expect(page.getByRole('button', { name: /인증 지점 확인/ })).toBeFocused()
 })
 
 test('does not unlock photo submission when the location decision API fails', async ({ page }) => {

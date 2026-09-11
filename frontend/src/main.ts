@@ -16,6 +16,7 @@ const App = {
     const uploadStatus = ref('')
     const locationPermissionDenied = ref(false)
     const permissionCloseButton = ref<HTMLButtonElement | null>(null)
+    const locationTrigger = ref<HTMLElement | null>(null)
 
     watch(locationPermissionDenied, async denied => {
       if (!denied) return
@@ -35,6 +36,7 @@ const App = {
 
     async function measure() {
       if (!oreum.value || busy.value || measured.value) return
+      locationTrigger.value = document.activeElement instanceof HTMLElement ? document.activeElement : null
       busy.value = true
       locationPermissionDenied.value = false
       status.value = '위치 권한을 확인하는 중입니다.'
@@ -104,6 +106,12 @@ const App = {
       }
     }
 
+    async function closePermissionModal() {
+      locationPermissionDenied.value = false
+      await nextTick()
+      locationTrigger.value?.focus()
+    }
+
     function selectPhotos(event: Event) {
       photos.value = Array.from((event.target as HTMLInputElement).files ?? [])
       uploadStatus.value = photos.value.length ? `${photos.value.length}장을 선택했습니다. 첫 번째 사진이 대표 사진입니다.` : ''
@@ -152,14 +160,14 @@ const App = {
       }
     }
 
-    return { oreum, status, busy, measured, measure, locationPermissionDenied, permissionCloseButton, trapPermissionModalFocus, photos, uploadBusy, uploadStatus, selectPhotos, submitPhotos }
+    return { oreum, status, busy, measured, measure, locationPermissionDenied, permissionCloseButton, trapPermissionModalFocus, closePermissionModal, photos, uploadBusy, uploadStatus, selectPhotos, submitPhotos }
   },
   template: `
     <main class="app">
       <div v-if="locationPermissionDenied" class="permission-modal" role="dialog" aria-modal="true" aria-labelledby="permission-title">
-        <div class="permission-modal__backdrop" @click="locationPermissionDenied = false"></div>
-        <section class="permission-modal__panel" @keydown.esc="locationPermissionDenied = false" @keydown.tab="trapPermissionModalFocus">
-          <button ref="permissionCloseButton" class="permission-modal__close" type="button" aria-label="안내 닫기" @click="locationPermissionDenied = false">×</button>
+        <div class="permission-modal__backdrop" @click="closePermissionModal"></div>
+        <section class="permission-modal__panel" @keydown.esc="closePermissionModal" @keydown.tab="trapPermissionModalFocus">
+          <button ref="permissionCloseButton" class="permission-modal__close" type="button" aria-label="안내 닫기" @click="closePermissionModal">×</button>
           <p class="permission-modal__icon" aria-hidden="true">⌾</p><h2 id="permission-title">위치 권한이 필요해요</h2>
           <p>브라우저 주소창의 위치 권한을 허용한 뒤 다시 시도해 주세요. 위치는 인증 판정에만 사용됩니다.</p>
           <button type="button" @click="locationPermissionDenied = false; measure()">다시 시도하기</button>
