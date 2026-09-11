@@ -56,6 +56,26 @@ public class AuthenticationService {
     }
 
     @Transactional
+    public Principal kakaoLogin(String providerSubject, String displayName, Instant now) {
+        if (providerSubject == null || providerSubject.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "카카오 계정 식별자를 확인하지 못했습니다.");
+        }
+        var subject = providerSubject.trim();
+        var existing = identities.findByProviderAndProviderSubject(AuthProvider.KAKAO, subject);
+        if (existing.isPresent()) {
+            var member = members.findByUserRef(existing.get().getUserRef())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "카카오 계정 매핑이 유효하지 않습니다."));
+            requireUsable(member);
+            if (displayName != null && !displayName.isBlank()) member.updateDisplayName(displayName.trim(), now);
+            return Principal.from(member);
+        }
+        var member = members.save(Member.active(kakaoUserRef(subject), now));
+        if (displayName != null && !displayName.isBlank()) member.updateDisplayName(displayName.trim(), now);
+        identities.save(ExternalIdentity.link(AuthProvider.KAKAO, subject, member.getUserRef(), now));
+        return Principal.from(member);
+    }
+
+    @Transactional
     public Principal updateProfile(String userRef, String displayName, Instant now) {
         var member = members.findByUserRef(userRef).orElseThrow(AuthenticationService::unauthenticated);
         requireUsable(member);
@@ -76,6 +96,12 @@ public class AuthenticationService {
 
     private static void requireUsable(Member member) {
         if (member.isWithdrawn()) throw unauthenticated();
+    }
+
+    private static String kakaoUserRef(String subject) {
+        var prefix = "kakao-";
+        if (prefix.length() + subject.length() <= 100) return prefix + subject;
+        return prefix + UUID.nameUUIDFromBytes(subject.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     public record Principal(String userRef, MemberRole role, String displayName) {

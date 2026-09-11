@@ -66,8 +66,8 @@ bash tests/acceptance-flow-smoke.sh https://oreum.devfor.link
 
 ## 알려진 경계
 
-- 현장 QR, OCR, 실 OAuth, 실제 회원 이관, 결제·참가 코드·랭킹·완주 인증서는 현재 MVP 범위 밖입니다.
-- DEMO 세션은 가상 로그인 전용이며 외부 공개 운영의 OAuth 인증을 대체하지 않습니다.
+- 현장 QR, OCR, 실제 회원 이관, 결제·참가 코드·랭킹·완주 인증서는 현재 MVP 범위 밖입니다.
+- DEMO 세션은 가상 로그인 전용입니다. 카카오 로그인은 OAuth authorization-code 흐름을 사용하며, 카카오 개발자 콘솔의 Redirect URI·허용 도메인 설정이 필요합니다.
 - 합성 위치·사진 시연은 부정행위를 완전히 막는다는 보장이 아닙니다. 애매한 증거는 검토 대상으로 남깁니다.
 
 운영 기동·백업·복구는 [운영 런북](operations.md)을 따릅니다.

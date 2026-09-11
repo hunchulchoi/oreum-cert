@@ -41,6 +41,12 @@ springdoc:
 
 oreum:
   demo-mode: ${DEMO_MODE:true}
+  public-url: ${PUBLIC_APP_URL:https://oreum.devfor.link}
+  kakao:
+    rest-api-key: ${KAKAO_REST_API_KEY:}
+    javascript-key: ${KAKAO_JS_KEY:}
+    client-secret: ${KAKAO_CLIENT_SECRET:}
+    redirect-uri: ${KAKAO_REDIRECT_URI:}
   location:
     max-accuracy-meters: ${LOCATION_MAX_ACCURACY_METERS:50}
     max-age-seconds: ${LOCATION_MAX_AGE_SECONDS:60}

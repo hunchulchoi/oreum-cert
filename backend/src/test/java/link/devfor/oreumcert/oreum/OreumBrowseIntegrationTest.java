@@ -66,7 +66,9 @@ class OreumBrowseIntegrationTest {
         mockMvc.perform(get("/api/v1/oreums/{oreumId}", featured.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.oreum.id").value(featured.getId().toString()))
-                .andExpect(jsonPath("$.verificationPolicy.radiusMeters").value(100));
+                .andExpect(jsonPath("$.verificationPolicy.radiusMeters").value(100))
+                .andExpect(jsonPath("$.mapLocation.latitude").value(33.5001))
+                .andExpect(jsonPath("$.mapLocation.longitude").value(126.5001));
     }
 
     private Oreum save(String name, String region, String difficulty, String theme, String summary, int rank) {

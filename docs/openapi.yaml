@@ -18,7 +18,7 @@ paths:
       security: []
       operationId: mockLogin
       summary: Start an explicitly mock DEMO session
-      description: This endpoint is for MVP demonstration only. KAKAO and NAVER provider adapters are deliberately unavailable until developer credentials and callback allowlists are supplied.
+      description: This endpoint is for MVP demonstration only. Kakao production login uses the redirect flow at /auth/kakao instead.
       requestBody:
         required: true
         content:
@@ -32,6 +32,28 @@ paths:
               schema: { $ref: '#/components/schemas/LoginResponse' }
         '400': { $ref: '#/components/responses/Problem' }
         '501': { $ref: '#/components/responses/Problem' }
+  /auth/kakao:
+    get:
+      security: []
+      operationId: beginKakaoLogin
+      summary: Start Kakao OAuth authorization-code login
+      responses:
+        '302': { description: Redirect to Kakao authorization after storing a one-use session state. }
+        '503': { $ref: '#/components/responses/Problem' }
+  /auth/kakao/callback:
+    get:
+      security: []
+      operationId: completeKakaoLogin
+      summary: Complete Kakao OAuth login and establish the application session
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        '302': { description: Redirect to the app after success or user cancellation. }
+        '400': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /auth/logout:
     post:
       operationId: logout
@@ -71,6 +93,17 @@ paths:
       responses:
         '204': { description: Account withdrawn and session revoked }
         '401': { $ref: '#/components/responses/Problem' }
+  /public/integrations:
+    get:
+      security: []
+      operationId: getPublicIntegrations
+      summary: Read browser-safe external integration settings
+      responses:
+        '200':
+          description: Only the Kakao JavaScript key, which is designed for browser use and restricted by domain, can be returned.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicIntegrationSettings' }
   /me/progress:
     get:
       operationId: getMyProgress
@@ -110,7 +143,7 @@ paths:
         - $ref: '#/components/parameters/OreumId'
       responses:
         '200':
-          description: Oreum detail without private verification coordinates
+          description: Oreum detail with synthetic map location. GPS qualification remains server-side.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/OreumDetail' }
@@ -549,9 +582,24 @@ components:
         size: { type: integer }
         totalItems: { type: integer, format: int64, example: 100 }
         totalPages: { type: integer }
+    PublicIntegrationSettings:
+      type: object
+      required: [kakao]
+      properties:
+        kakao:
+          type: object
+          required: [oauthEnabled, maps]
+          properties:
+            oauthEnabled: { type: boolean }
+            maps:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+                javascriptKey: { type: string, nullable: true }
     OreumDetail:
       type: object
-      required: [oreum, verificationPolicy]
+      required: [oreum, verificationPolicy, mapLocation]
       properties:
         oreum: { $ref: '#/components/schemas/OreumSummary' }
         verificationPolicy:
@@ -562,6 +610,14 @@ components:
             label: { type: string }
             radiusMeters: { type: integer, example: 100 }
             policyVersion: { type: integer, example: 1 }
+        mapLocation:
+          type: object
+          required: [latitude, longitude, label, radiusMeters]
+          properties:
+            latitude: { type: number, format: double }
+            longitude: { type: number, format: double }
+            label: { type: string }
+            radiusMeters: { type: integer, example: 100 }
     AdminOreumPage:
       type: object
       required: [items, page, size, totalItems, totalPages]

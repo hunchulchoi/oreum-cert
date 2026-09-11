@@ -18,6 +18,11 @@ services:
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
       S3_REGION: ${S3_REGION:-us-east-1}
       DEMO_MODE: ${DEMO_MODE:-true}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-https://oreum.devfor.link}
+      KAKAO_REST_API_KEY: ${KAKAO_REST_API_KEY}
+      KAKAO_JS_KEY: ${KAKAO_JS_KEY}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET}
+      KAKAO_REDIRECT_URI: ${KAKAO_REDIRECT_URI}
     depends_on:
       postgres:
         condition: service_healthy

@@ -3,6 +3,37 @@ import './style.css'
 import './hero-adjust.css'
 
 type Oreum = { id: string; name: string; region: string; difficulty: string; altitudeMeters: number; summary: string }
+type MapLocation = { latitude: number; longitude: number; label: string; radiusMeters: number }
+type IntegrationSettings = { kakao: { oauthEnabled: boolean; maps: { enabled: boolean; javascriptKey: string | null } } }
+type Profile = { userRef: string; displayName: string | null }
+
+type KakaoMaps = {
+  load(callback: () => void): void
+  LatLng: new (latitude: number, longitude: number) => unknown
+  Map: new (element: HTMLElement, options: { center: unknown; level: number }) => unknown
+  Marker: new (options: { position: unknown; map: unknown; title: string }) => { setMap(map: unknown): void }
+  Circle: new (options: { center: unknown; radius: number; strokeWeight: number; strokeColor: string; strokeOpacity: number; fillColor: string; fillOpacity: number }) => { setMap(map: unknown): void }
+}
+
+declare global {
+  interface Window { kakao?: { maps: KakaoMaps } }
+}
+
+let kakaoScript: Promise<KakaoMaps> | null = null
+
+function loadKakaoMaps(javascriptKey: string) {
+  if (window.kakao?.maps) return Promise.resolve(window.kakao.maps)
+  if (kakaoScript) return kakaoScript
+  kakaoScript = new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(javascriptKey)}&autoload=false`
+    script.async = true
+    script.onload = () => window.kakao?.maps ? window.kakao.maps.load(() => resolve(window.kakao!.maps)) : reject(new Error('Kakao Maps unavailable'))
+    script.onerror = () => reject(new Error('Kakao Maps unavailable'))
+    document.head.append(script)
+  })
+  return kakaoScript
+}
 
 const App = {
   setup() {
@@ -19,6 +50,12 @@ const App = {
     const permissionCloseButton = ref<HTMLButtonElement | null>(null)
     const permissionRequestButton = ref<HTMLButtonElement | null>(null)
     const locationTrigger = ref<HTMLElement | null>(null)
+    const integrations = ref<IntegrationSettings | null>(null)
+    const profile = ref<Profile | null>(null)
+    const mapElement = ref<HTMLElement | null>(null)
+    const mapLocation = ref<MapLocation | null>(null)
+    const mapStatus = ref('')
+    const mapReady = ref(false)
 
     watch([locationPermissionDenied, locationPermissionPreflight], async ([denied, preflight]) => {
       if (!denied && !preflight) return
@@ -29,13 +66,46 @@ const App = {
 
     onMounted(async () => {
       try {
-        const response = await fetch('/api/v1/oreums?size=1')
+        const [response, integrationResponse, profileResponse] = await Promise.all([
+          fetch('/api/v1/oreums?size=1'),
+          fetch('/api/v1/public/integrations'),
+          fetch('/api/v1/me/profile'),
+        ])
         const data = await response.json()
         oreum.value = data.items[0]
+        if (integrationResponse.ok) integrations.value = await integrationResponse.json()
+        if (profileResponse.ok) profile.value = await profileResponse.json()
+        await loadSelectedOreumMap()
       } catch {
         status.value = '오름 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
       }
     })
+
+    async function loadSelectedOreumMap() {
+      if (!oreum.value || !integrations.value?.kakao.maps.enabled || !integrations.value.kakao.maps.javascriptKey) return
+      try {
+        const detailResponse = await fetch(`/api/v1/oreums/${oreum.value.id}`)
+        if (!detailResponse.ok) throw new Error('map location unavailable')
+        const detail = await detailResponse.json() as { mapLocation?: MapLocation }
+        if (!detail.mapLocation) throw new Error('map location unavailable')
+        mapLocation.value = detail.mapLocation
+        await nextTick()
+        const maps = await loadKakaoMaps(integrations.value.kakao.maps.javascriptKey)
+        if (!mapElement.value) return
+        const center = new maps.LatLng(detail.mapLocation.latitude, detail.mapLocation.longitude)
+        const map = new maps.Map(mapElement.value, { center, level: 4 })
+        new maps.Marker({ position: center, map, title: `${oreum.value.name} 인증 지점` }).setMap(map)
+        new maps.Circle({ center, radius: detail.mapLocation.radiusMeters, strokeWeight: 2, strokeColor: '#f87828', strokeOpacity: .85, fillColor: '#f87828', fillOpacity: .16 }).setMap(map)
+        mapReady.value = true
+      } catch {
+        mapStatus.value = '지도를 불러오지 못했습니다. 인증은 GPS로 계속 진행할 수 있어요.'
+      }
+    }
+
+    async function logout() {
+      await fetch('/api/v1/auth/logout', { method: 'POST' })
+      profile.value = null
+    }
 
     async function measure() {
       if (!oreum.value || busy.value || measured.value) return
@@ -175,7 +245,7 @@ const App = {
       }
     }
 
-    return { oreum, status, busy, measured, locationPermissionPreflight, locationPermissionDenied, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, selectPhotos, submitPhotos }
+    return { oreum, status, busy, measured, locationPermissionPreflight, locationPermissionDenied, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, selectPhotos, submitPhotos, integrations, profile, mapElement, mapLocation, mapStatus, mapReady, logout }
   },
   template: `
     <main class="app">
@@ -207,7 +277,11 @@ const App = {
       <section class="hero-frame">
         <header class="header">
           <div><strong>OREUM CERT</strong><p>오름을 걷는, 또 하나의 기록</p></div>
-          <div class="demo"><b>MVP DEMO</b><span>지금은, 가볍게 경험해보세요.</span></div>
+          <div class="demo">
+            <template v-if="profile"><span class="member-name">{{ profile.displayName || profile.userRef }} 님</span><button class="logout" type="button" @click="logout">로그아웃</button></template>
+            <a v-else-if="integrations?.kakao.oauthEnabled" class="kakao-login" href="/api/v1/auth/kakao">카카오로 시작하기</a>
+            <template v-else><b>MVP DEMO</b><span>지금은, 가볍게 경험해보세요.</span></template>
+          </div>
         </header>
         <section class="terrain">
           <aside class="oreum-record">
@@ -220,6 +294,11 @@ const App = {
             <div class="outer-ring"></div><div class="inner-ring"></div><div class="mountain">▲<small>{{ oreum?.name || '새별오름' }}<br>{{ oreum?.altitudeMeters || 519 }}m</small></div><div class="target"><i></i><b>{{ measured ? '0m' : '68m' }}</b></div><strong class="radius">100m<small>인증 기준</small></strong>
           </div>
           <button class="position-chip" @click="openLocationPermissionPreflight" :disabled="busy || measured || !oreum">⌾ 내 위치</button>
+        </section>
+        <section v-if="integrations?.kakao.maps.enabled" class="map-section" aria-labelledby="map-title">
+          <div class="map-heading"><div><h2 id="map-title">오름 인증 지점</h2><p>{{ mapLocation ? mapLocation.label + ' · 인증 반경 ' + mapLocation.radiusMeters + 'm' : '카카오맵에서 인증 지점을 확인하세요.' }}</p></div><span>GPS 판정은 서버에서 진행</span></div>
+          <div ref="mapElement" class="kakao-map" :data-map-ready="mapReady || undefined" role="img" :aria-label="(oreum?.name || '오름') + ' 인증 지점 지도'"></div>
+          <p v-if="mapStatus" class="map-status" role="status">{{ mapStatus }}</p>
         </section>
         <section class="result" aria-live="polite"><span class="info">i</span><div><b>{{ measured ? '위치 판정 결과' : '현재 인증 지점 근처에 있습니다.' }}</b><p>{{ status }}</p></div><strong>{{ measured ? '완료' : '68m' }}<small>{{ measured ? '' : '목표 지점까지' }}</small></strong></section>
         <section class="steps"><div class="steps-heading"><h2>인증 진행 상황</h2><p>오름 인증은 이렇게 진행돼요.</p></div><div class="step-line"><i></i><i></i></div><article class="active"><b>1</b><span class="step-icon">⌾</span><strong>GPS 위치 확인</strong><em>확인 완료</em></article><article :class="{ active: measured }"><b>2</b><span class="step-icon">▣</span><strong>현장 사진 촬영</strong><em>{{ measured ? '사진을 첨부해요' : '곧 진행돼요' }}</em></article><article><b>3</b><span class="step-icon">▤</span><strong>간단한 한 줄 리뷰</strong><em>곧 진행돼요</em></article></section>

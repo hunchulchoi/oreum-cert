@@ -19,7 +19,9 @@ public class VerificationPoint {
     @JoinColumn(name = "oreum_id", nullable = false)
     private Oreum oreum;
     private String label;
+    @Column(precision = 9, scale = 6, columnDefinition = "numeric(9,6)")
     private BigDecimal latitude;
+    @Column(precision = 9, scale = 6, columnDefinition = "numeric(9,6)")
     private BigDecimal longitude;
     @Column(name = "radius_meters")
     private int radiusMeters;

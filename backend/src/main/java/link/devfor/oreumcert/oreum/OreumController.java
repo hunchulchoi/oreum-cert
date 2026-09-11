@@ -88,12 +88,14 @@ public class OreumController {
         }
     }
 
-    public record OreumDetail(OreumSummary oreum, VerificationPolicy verificationPolicy) {
+    public record OreumDetail(OreumSummary oreum, VerificationPolicy verificationPolicy, MapLocation mapLocation) {
         static OreumDetail from(Oreum oreum, VerificationPoint point) {
-            return new OreumDetail(OreumSummary.from(oreum), new VerificationPolicy(
-                    point.getId(), point.getLabel(), point.getRadiusMeters(), point.getPolicyVersion()));
+        return new OreumDetail(OreumSummary.from(oreum), new VerificationPolicy(
+                    point.getId(), point.getLabel(), point.getRadiusMeters(), point.getPolicyVersion()),
+                    new MapLocation(point.latitude(), point.longitude(), point.getLabel(), point.getRadiusMeters()));
         }
     }
 
     public record VerificationPolicy(UUID pointId, String label, int radiusMeters, int policyVersion) {}
+    public record MapLocation(double latitude, double longitude, String label, int radiusMeters) {}
 }

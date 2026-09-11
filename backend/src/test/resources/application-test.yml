@@ -12,6 +12,12 @@ spring:
 
 oreum:
   demo-mode: true
+  public-url: https://oreum.devfor.link
+  kakao:
+    rest-api-key:
+    javascript-key:
+    client-secret:
+    redirect-uri:
   location:
     max-accuracy-meters: 50
     max-age-seconds: 60

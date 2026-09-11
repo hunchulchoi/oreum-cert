@@ -39,7 +39,7 @@ The primary journey is mobile and is demonstrated with synthetic mountains, loca
 - Progress is initially the count of distinct approved oreums out of 100. Badge thresholds are 1, 10, 30, and 100. Both are policy settings and must be recalculable.
 - Demo uploads and linked verification data default to seven-day retention; de-identified audit records default to 30 days.
 - Demo location injection and demo login must be visibly labelled and disabled outside demo mode.
-- OAuth, on-site QR, OCR, Cafe24 production deployment, payment/participation codes, ranking, certificates, community features, and real-data migration are later or optional scope.
+- On-site QR, OCR, Cafe24 production deployment, payment/participation codes, ranking, certificates, community features, and real-data migration are later or optional scope. Kakao OAuth and Kakao Maps use replaceable adapters and do not change server-side GPS qualification.
 
 ## Brand Commitments
 

@@ -17,9 +17,10 @@
 - 승인 오름 수/100 진행률, 1·10·30·100 배지 지급·반려 회수·재승인 복원
 - 사진 7일·감사 이력 30일 보존 정리
 - 관리자 오름·인증지점·회원 상태 API와 정적 OpenAPI 계약
+- 카카오 OAuth 로그인, 내부 회원 매핑과 Kakao Maps 인증 지점 안내
 - `oreum.devfor.link` Traefik HTTPS 라우터
 
-업무 API의 주체와 권한은 세션에서만 읽습니다. `X-Demo-User`/`X-Demo-Role` 헤더는 더 이상 인증 수단이 아닙니다. MVP에서는 명시적 `/api/v1/auth/mock/login`의 DEMO 로그인만 제공하며, OAuth와 실사용자 이관은 범위 밖입니다.
+업무 API의 주체와 권한은 세션에서만 읽습니다. `X-Demo-User`/`X-Demo-Role` 헤더는 더 이상 인증 수단이 아닙니다. 카카오 로그인은 OAuth authorization-code 흐름으로 세션을 만들며, REST 키·클라이언트 시크릿은 서버 환경 변수에만 둡니다.
 
 ## 실행
 
@@ -35,7 +36,7 @@ docker compose up --build
 
 ## 인증 MVP 범위
 
-`/api/v1/auth/mock/login`은 **DEMO 전용 가상 로그인**입니다. 카카오·네이버 계정의 내부 회원 매핑 테이블과 세션·프로필·로그아웃·탈퇴 흐름은 준비되어 있지만, 개발자 앱 키와 콜백 허용 목록이 제공되기 전에는 KAKAO/NAVER 로그인을 `501 Not Implemented`로 명시적으로 거절합니다. 실연동 완료로 간주하지 않습니다.
+`/api/v1/auth/mock/login`은 **DEMO 전용 가상 로그인**입니다. 카카오는 `/api/v1/auth/kakao`에서 OAuth authorization-code 흐름으로 로그인하며, 첫 로그인에 내부 회원과 연결합니다. Kakao Maps JavaScript 키만 브라우저 설정 API로 제공되고, REST 키·클라이언트 시크릿은 노출하지 않습니다. Kakao Developers에 `PUBLIC_APP_URL + KAKAO_REDIRECT_URI`를 Redirect URI로, `oreum.devfor.link`를 JavaScript 키 허용 도메인으로 등록해야 합니다.
 - ERD: [`docs/erd.md`](docs/erd.md)
 - 실행·백업·복구 런북: [`docs/operations.md`](docs/operations.md)
 - 3분 시연·인수 가이드: [`docs/demo.md`](docs/demo.md)
