@@ -1,6 +1,15 @@
 import { expect, test } from '@playwright/test'
 
 test('shows a recoverable modal when the browser denies location permission', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (_success: PositionCallback, failure: PositionErrorCallback) => failure({ code: 1 } as GeolocationPositionError),
+      },
+    })
+  })
+
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
     json: {
       items: [{
