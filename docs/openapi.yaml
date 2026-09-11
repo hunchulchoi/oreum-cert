@@ -71,6 +71,17 @@ paths:
       responses:
         '204': { description: Account withdrawn and session revoked }
         '401': { $ref: '#/components/responses/Problem' }
+  /me/progress:
+    get:
+      operationId: getMyProgress
+      summary: Read the current member's approved-oreum progress and earned badges
+      responses:
+        '200':
+          description: Progress calculated from distinct approved synthetic oreums.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProgressSnapshot' }
+        '401': { $ref: '#/components/responses/Problem' }
   /oreums:
     get:
       security: []
@@ -390,6 +401,15 @@ components:
         maxAccuracyMeters: { type: integer, example: 50 }
         maxAgeSeconds: { type: integer, example: 60 }
         policyVersion: { type: integer, example: 1 }
+    ProgressSnapshot:
+      type: object
+      required: [approvedOreums, totalOreums, earnedBadges]
+      properties:
+        approvedOreums: { type: integer, minimum: 0, example: 2 }
+        totalOreums: { type: integer, enum: [100] }
+        earnedBadges:
+          type: array
+          items: { type: integer, enum: [1, 10, 30, 100] }
     LocationMeasurement:
       type: object
       required: [nonce, latitude, longitude, accuracyMeters, measuredAt]
