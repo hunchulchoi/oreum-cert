@@ -248,6 +248,116 @@ paths:
               schema: { $ref: '#/components/schemas/PhotoAccessLink' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /admin/oreums:
+    get:
+      operationId: listAdminOreums
+      summary: List all synthetic oreums for administration, including hidden and retired records
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [ACTIVE, HIDDEN, RETIRED] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Administrative oreum page.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOreumPage' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createAdminOreum
+      summary: Create a synthetic oreum with its first private verification point
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminOreumCreateRequest' }
+      responses:
+        '200':
+          description: Created administrative oreum detail, including private verification coordinates.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOreumDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /admin/oreums/{oreumId}:
+    get:
+      operationId: getAdminOreum
+      summary: Read an oreum and its private verification point for administration
+      parameters:
+        - $ref: '#/components/parameters/OreumId'
+      responses:
+        '200':
+          description: Administrative oreum detail. Coordinates must not be exposed to member endpoints.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOreumDetail' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: updateAdminOreumMetadata
+      summary: Update administrative oreum metadata without changing its verification point
+      parameters:
+        - $ref: '#/components/parameters/OreumId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminOreumUpdateRequest' }
+      responses:
+        '200':
+          description: Updated administrative oreum detail.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOreumDetail' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteAdminOreum
+      summary: Delete an oreum only when it has no verification or location-challenge history
+      parameters:
+        - $ref: '#/components/parameters/OreumId'
+      responses:
+        '200': { description: Oreum and its verification point were deleted. }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /admin/oreums/{oreumId}/verification-point:
+    put:
+      operationId: replaceAdminOreumVerificationPoint
+      summary: Replace a private verification point and increment its policy version
+      parameters:
+        - $ref: '#/components/parameters/OreumId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminVerificationPointUpdateRequest' }
+      responses:
+        '200':
+          description: Newly active private verification point.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminVerificationPoint' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /admin/oreums/{oreumId}/status:
+    patch:
+      operationId: changeAdminOreumStatus
+      summary: Change an oreum's active, hidden, or retired status
+      parameters:
+        - $ref: '#/components/parameters/OreumId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OreumStatusChangeRequest' }
+      responses:
+        '200': { description: Oreum status changed. }
+        '400': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /admin/verifications:
     get:
       operationId: listVerificationReviewQueue
@@ -425,6 +535,88 @@ components:
             label: { type: string }
             radiusMeters: { type: integer, example: 100 }
             policyVersion: { type: integer, example: 1 }
+    AdminOreumPage:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminOreumItem' } }
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 50 }
+        totalItems: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    AdminOreumItem:
+      type: object
+      required: [id, slug, name, region, difficulty, theme, altitudeMeters, status, verificationCount]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        region: { type: string }
+        difficulty: { type: string }
+        theme: { type: string }
+        altitudeMeters: { type: integer, minimum: 0 }
+        featuredRank: { type: integer, minimum: 0, nullable: true }
+        status: { type: string, enum: [ACTIVE, HIDDEN, RETIRED] }
+        verificationCount: { type: integer, format: int64, minimum: 0 }
+    AdminOreumDetail:
+      allOf:
+        - $ref: '#/components/schemas/AdminOreumItem'
+        - type: object
+          required: [summary, synthetic, verificationPoint]
+          properties:
+            summary: { type: string }
+            synthetic: { type: boolean, enum: [true] }
+            verificationPoint: { $ref: '#/components/schemas/AdminVerificationPoint' }
+    AdminVerificationPoint:
+      type: object
+      required: [pointId, label, latitude, longitude, radiusMeters, policyVersion]
+      properties:
+        pointId: { type: string, format: uuid }
+        label: { type: string }
+        latitude: { type: number, format: double, minimum: -90, maximum: 90 }
+        longitude: { type: number, format: double, minimum: -180, maximum: 180 }
+        radiusMeters: { type: integer, minimum: 10, maximum: 1000 }
+        policyVersion: { type: integer, minimum: 1 }
+    AdminOreumCreateRequest:
+      type: object
+      required: [slug, name, region, difficulty, theme, summary, altitudeMeters, pointLabel, latitude, longitude, radiusMeters]
+      properties:
+        slug: { type: string, minLength: 1, maxLength: 80 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        region: { type: string, minLength: 1, maxLength: 40 }
+        difficulty: { type: string, minLength: 1, maxLength: 20 }
+        theme: { type: string, minLength: 1, maxLength: 40 }
+        summary: { type: string, minLength: 1, maxLength: 500 }
+        altitudeMeters: { type: integer, minimum: 0 }
+        featuredRank: { type: integer, minimum: 0, nullable: true }
+        pointLabel: { type: string, minLength: 1, maxLength: 120 }
+        latitude: { type: number, format: double, minimum: -90, maximum: 90 }
+        longitude: { type: number, format: double, minimum: -180, maximum: 180 }
+        radiusMeters: { type: integer, minimum: 10, maximum: 1000 }
+    AdminOreumUpdateRequest:
+      type: object
+      required: [name, region, difficulty, theme, summary, altitudeMeters]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        region: { type: string, minLength: 1, maxLength: 40 }
+        difficulty: { type: string, minLength: 1, maxLength: 20 }
+        theme: { type: string, minLength: 1, maxLength: 40 }
+        summary: { type: string, minLength: 1, maxLength: 500 }
+        altitudeMeters: { type: integer, minimum: 0 }
+        featuredRank: { type: integer, minimum: 0, nullable: true }
+    AdminVerificationPointUpdateRequest:
+      type: object
+      required: [label, latitude, longitude, radiusMeters]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 120 }
+        latitude: { type: number, format: double, minimum: -90, maximum: 90 }
+        longitude: { type: number, format: double, minimum: -180, maximum: 180 }
+        radiusMeters: { type: integer, minimum: 10, maximum: 1000 }
+    OreumStatusChangeRequest:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ACTIVE, HIDDEN, RETIRED] }
     LocationChallenge:
       type: object
       required: [id, nonce, expiresAt, radiusMeters, maxAccuracyMeters, maxAgeSeconds, policyVersion]
