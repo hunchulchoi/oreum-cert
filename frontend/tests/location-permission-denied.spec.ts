@@ -104,3 +104,32 @@ test('explains a geolocation timeout without showing a permission modal', async 
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.locator('#photos')).toBeHidden()
 })
+
+test('keeps photo submission locked when the server says the location is out of range', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (success: PositionCallback) => success({
+          coords: { latitude: 33.52, longitude: 126.83, accuracy: 10 },
+          timestamp: Date.now(),
+        } as GeolocationPosition),
+      },
+    })
+  })
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+  }))
+  await page.route('**/api/v1/oreums/oreum-1/location-challenges', route => route.fulfill({
+    json: { id: 'challenge-1', nonce: 'nonce-1' },
+  }))
+  await page.route('**/api/v1/location-decisions', route => route.fulfill({
+    json: { verdict: 'OUT_OF_RANGE', distanceMeters: 412 },
+  }))
+
+  await page.goto('/')
+  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+
+  await expect(page.getByText('인증 범위를 벗어났습니다. 인증 지점에 가까워진 뒤 다시 시도해 주세요.')).toBeVisible()
+  await expect(page.locator('#photos')).toBeHidden()
+})

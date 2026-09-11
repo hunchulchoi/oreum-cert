@@ -67,6 +67,10 @@ const App = {
           return
         }
         const decision = await response.json()
+        if (decision.verdict === 'OUT_OF_RANGE') {
+          status.value = '인증 범위를 벗어났습니다. 인증 지점에 가까워진 뒤 다시 시도해 주세요.'
+          return
+        }
         measured.value = true
         status.value = decision.verdict === 'QUALIFIED'
           ? `인증 기준을 충족했습니다 · 거리 ${decision.distanceMeters}m`
