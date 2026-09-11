@@ -39,3 +39,19 @@ test('keeps the location-permission modal close control at a 44px touch target',
   await expect.poll(async () => (await closeButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
   await expect.poll(async () => (await closeButton.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44)
 })
+
+test('keeps the primary certification action inside a 430px viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 800 })
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+  }))
+
+  await page.goto('/')
+
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
+  const action = page.getByRole('button', { name: /인증 지점 확인/ })
+  await expect(action).toBeVisible()
+  const actionBox = await action.boundingBox()
+  expect(actionBox?.x).toBeGreaterThanOrEqual(0)
+  expect((actionBox?.x ?? 0) + (actionBox?.width ?? 0)).toBeLessThanOrEqual(430)
+})
