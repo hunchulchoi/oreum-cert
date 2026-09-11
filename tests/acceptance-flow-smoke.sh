@@ -16,9 +16,24 @@ json_value() {
 
 step() { printf 'step=%s\n' "$1" >&2; }
 
+wait_for_readiness() {
+  local attempt response
+  for attempt in 1 2 3 4 5 6; do
+    response="$(curl --silent --show-error --fail "$base_url/actuator/health/readiness" || true)"
+    if [[ "$response" == *'"status":"UP"'* ]]; then
+      return 0
+    fi
+    sleep 5
+  done
+  printf 'Timed out waiting for app readiness at %s\n' "$base_url" >&2
+  return 1
+}
+
 # A valid opaque 1px PNG: no EXIF, person, or location data.
 printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4XmNgYGAAAAAEAAEP0q3kAAAAAElFTkSuQmCC' | base64 --decode > "$sample_photo"
 
+step wait_for_readiness
+wait_for_readiness
 step login_member
 curl --silent --show-error --fail --cookie-jar "$member_cookie" \
   --request POST -H 'Content-Type: application/json' \
