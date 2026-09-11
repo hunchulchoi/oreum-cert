@@ -17,6 +17,7 @@
 }
 .position-chip{min-height:44px}
 /* Location permission recovery */
+.permission-modal__close{min-width:44px;min-height:44px;display:grid;place-items:center}
 .permission-modal {
   position: fixed;
   inset: 0;
