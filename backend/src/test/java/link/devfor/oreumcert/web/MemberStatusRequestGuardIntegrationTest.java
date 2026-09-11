@@ -75,8 +75,9 @@ class MemberStatusRequestGuardIntegrationTest {
     @DisplayName("정지 회원도 위치 챌린지를 발급받을 수 있다")
     void allowsSuspendedMemberOnLocationChallengeIssue() throws Exception {
         mockMvc.perform(post("/api/v1/oreums/{oreumId}/location-challenges", oreumId)
-                        .session(session("suspended-user", MemberRole.MEMBER)))
+                .session(session("suspended-user", MemberRole.MEMBER)))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").isNotEmpty())
                 .andExpect(jsonPath("$.nonce").isNotEmpty());
     }
 

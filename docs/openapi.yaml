@@ -381,8 +381,9 @@ components:
             policyVersion: { type: integer, example: 1 }
     LocationChallenge:
       type: object
-      required: [nonce, expiresAt, radiusMeters, maxAccuracyMeters, maxAgeSeconds, policyVersion]
+      required: [id, nonce, expiresAt, radiusMeters, maxAccuracyMeters, maxAgeSeconds, policyVersion]
       properties:
+        id: { type: string, format: uuid, description: Use as locationChallengeId when creating the verification. }
         nonce: { type: string, minLength: 40 }
         expiresAt: { type: string, format: date-time }
         radiusMeters: { type: integer, example: 100 }
