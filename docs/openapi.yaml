@@ -406,6 +406,19 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/VerificationAuditEntry' } }
         '403': { $ref: '#/components/responses/Problem' }
+  /admin/verifications/{verificationId}/photos:
+    get:
+      operationId: listAdminVerificationPhotoEvidence
+      summary: List private thumbnail evidence for an administrator's verification review
+      parameters:
+        - $ref: '#/components/parameters/VerificationId'
+      responses:
+        '200':
+          description: Photo identifiers, content types, and short-lived private thumbnail URLs.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AdminVerificationPhotoEvidence' } }
+        '403': { $ref: '#/components/responses/Problem' }
   /admin/members:
     get:
       operationId: listDemoMembers
@@ -424,6 +437,20 @@ paths:
               schema: { $ref: '#/components/schemas/MemberPage' }
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /admin/members/{userRef}:
+    get:
+      operationId: getDemoMember
+      summary: Read a demo member's administrative status detail
+      parameters:
+        - { name: userRef, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 100 } }
+      responses:
+        '200':
+          description: Member status and suspension metadata.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MemberItem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /admin/members/{userRef}/status:
     patch:
       operationId: changeDemoMemberStatus
@@ -735,6 +762,13 @@ components:
       required: [url]
       properties:
         url: { type: string, format: uri, description: Private object URL that expires after 120 seconds. }
+    AdminVerificationPhotoEvidence:
+      type: object
+      required: [photoId, contentType, thumbnailUrl]
+      properties:
+        photoId: { type: string, format: uuid }
+        contentType: { type: string }
+        thumbnailUrl: { type: string, format: uri, description: Private thumbnail URL that expires after 120 seconds. }
     VerificationDecisionRequest:
       type: object
       required: [status, reason]
