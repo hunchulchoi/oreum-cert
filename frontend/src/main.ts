@@ -73,7 +73,7 @@ const App = {
         }
         measured.value = true
         status.value = decision.verdict === 'QUALIFIED'
-          ? `인증 기준을 충족했습니다 · 거리 ${decision.distanceMeters}m`
+          ? `인증 기준을 충족했습니다 · 거리 약 ${decision.distanceBucketMeters}m`
           : '자동 인증 대신 검토가 필요합니다. 현장 사진을 첨부해 주세요.'
       } catch (error) {
         const code = typeof error === 'object' && error !== null && 'code' in error

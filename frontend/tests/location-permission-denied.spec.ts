@@ -182,13 +182,13 @@ test('unlocks photo submission after a qualified location decision', async ({ pa
     json: { id: 'challenge-1', nonce: 'nonce-1' },
   }))
   await page.route('**/api/v1/location-decisions', route => route.fulfill({
-    json: { verdict: 'QUALIFIED', distanceMeters: 20 },
+    json: { verdict: 'QUALIFIED', distanceBucketMeters: 20 },
   }))
 
   await page.goto('/')
   await page.getByRole('button', { name: /인증 지점 확인/ }).click()
 
-  await expect(page.getByText('인증 기준을 충족했습니다 · 거리 20m')).toBeVisible()
+  await expect(page.getByText('인증 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
   await expect(page.locator('#photos')).toBeVisible()
   await expect(page.getByRole('button', { name: '위치 인증 완료' })).toBeDisabled()
 })
@@ -215,7 +215,7 @@ test('allows a fresh location challenge retry after a decision response failure'
   }))
   await page.route('**/api/v1/location-decisions', route => route.fulfill(decisionNumber++ === 0
     ? { status: 503, json: { code: 'RESPONSE_LOST' } }
-    : { json: { verdict: 'QUALIFIED', distanceMeters: 20 } }))
+    : { json: { verdict: 'QUALIFIED', distanceBucketMeters: 20 } }))
 
   await page.goto('/')
   const action = page.getByRole('button', { name: /인증 지점 확인/ })
@@ -224,7 +224,7 @@ test('allows a fresh location challenge retry after a decision response failure'
   await expect(action).toBeEnabled()
 
   await action.click()
-  await expect(page.getByText('인증 기준을 충족했습니다 · 거리 20m')).toBeVisible()
+  await expect(page.getByText('인증 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
   await expect(page.locator('#photos')).toBeVisible()
   expect(challengeNumber).toBe(2)
 })
