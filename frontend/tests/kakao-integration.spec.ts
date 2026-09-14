@@ -44,5 +44,5 @@ test('keeps the certification flow usable when the Kakao Maps SDK cannot load', 
   await page.goto('/')
 
   await expect(page.getByText('지도를 불러오지 못했습니다. 인증은 GPS로 계속 진행할 수 있어요.')).toBeVisible()
-  await expect(page.getByRole('button', { name: /인증 지점 확인/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /GPS 위치 확인 시작/ })).toBeEnabled()
 })

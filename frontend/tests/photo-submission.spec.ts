@@ -33,7 +33,7 @@ async function reachPhotoStep(page: Page) {
   }))
 
   await page.goto('/')
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
   await expect(page.locator('#photos')).toBeVisible()
   await page.locator('#photos').setInputFiles({
@@ -54,7 +54,7 @@ test('a successful submission completes and cannot create another verification',
   })
   await reachPhotoStep(page)
 
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
   await expect(page.getByTestId('receipt-id')).toHaveText('verification-1')
   await expect(page.getByTestId('review-status')).toHaveText('상태를 불러오지 못함')
   await expect(page.locator('#photos')).toBeHidden()
@@ -76,10 +76,10 @@ test('an upload failure retries against the same verification instead of creatin
   })
   await reachPhotoStep(page)
 
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
   await expect(page.getByText('사진을 제출하지 못했습니다. 같은 사진으로 다시 시도해 주세요.')).toBeVisible()
 
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
   await expect(page.getByTestId('receipt-id')).toHaveText('verification-1')
   await expect(page.getByTestId('review-status')).toHaveText('상태를 불러오지 못함')
 
@@ -101,7 +101,7 @@ test('rapid repeated clicks issue a single creation request', async ({ page }) =
   })
   await reachPhotoStep(page)
 
-  const submit = page.getByRole('button', { name: '사진 제출하기' })
+  const submit = page.getByRole('button', { name: '사진 제출' })
   await submit.evaluate(button => {
     button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     button.dispatchEvent(new MouseEvent('click', { bubbles: true }))

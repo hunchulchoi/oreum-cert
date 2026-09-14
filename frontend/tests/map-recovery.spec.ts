@@ -141,7 +141,7 @@ test('a map failure does not block the GPS certification flow', async ({ page })
   await page.goto('/')
   await expect(page.getByRole('status').filter({ hasText: '지도를 불러오지 못했습니다' })).toBeVisible()
 
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
   await expect(page.getByText('인증 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
 })

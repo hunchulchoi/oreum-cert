@@ -30,10 +30,10 @@ async function stubQualifiedLocation(page: import('@playwright/test').Page) {
 test('anonymous members see login as the certification action', async ({ page }) => {
   await stubBase(page)
   await page.goto('/')
-  const login = page.getByRole('link', { name: '카카오 로그인 후 인증하기' })
+  const login = page.getByRole('link', { name: '카카오 로그인하고 인증 시작' })
   await expect(login).toBeVisible()
   await expect(login).toHaveAttribute('href', '/api/v1/auth/kakao')
-  await expect(page.getByRole('button', { name: /인증 지점 확인/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /GPS 위치 확인 시작/ })).toHaveCount(0)
 })
 
 for (const [result, message] of [
@@ -61,10 +61,10 @@ test('turns an expired location session into a login recovery action', async ({ 
   })
   await page.goto('/')
 
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
 
   await expect(page.getByText('로그인 세션이 만료되었습니다. 선택한 오름에서 다시 로그인해 주세요.')).toBeVisible()
-  await expect(page.getByRole('link', { name: '카카오 로그인 후 인증하기' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '카카오 로그인하고 인증 시작' })).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(challenges).toBe(1)
 })
@@ -127,7 +127,7 @@ test('turns a verification-history 401 into session recovery', async ({ page }) 
   await page.route('**/api/v1/me/verifications', route => route.fulfill({ status: 401 }))
   await page.goto('/')
   await expect(page.getByText('로그인 세션이 만료되었습니다. 선택한 오름에서 다시 로그인해 주세요.')).toBeVisible()
-  await expect(page.getByRole('link', { name: '카카오 로그인 후 인증하기' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '카카오 로그인하고 인증 시작' })).toBeVisible()
 })
 
 test('preserves an existing photo resume id when callback history validation returns 401', async ({ page }) => {
@@ -160,7 +160,7 @@ test('turns a location-decision 401 into session recovery without retrying', asy
   })
   await page.goto('/')
 
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
 
   await expect(page.getByText('로그인 세션이 만료되었습니다. 선택한 오름에서 다시 로그인해 주세요.')).toBeVisible()
   expect(decisions).toBe(1)
@@ -171,9 +171,9 @@ test('asks for a fresh location check after OAuth when verification creation exp
   await stubQualifiedLocation(page)
   await page.route('**/api/v1/oreums/oreum-1/verifications', route => route.fulfill({ status: 401 }))
   await page.goto('/')
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.locator('#photos').setInputFiles({ name: 'proof.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('photo') })
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
 
   await expect(page.getByText('로그인 세션이 만료되었습니다. 선택한 오름에서 다시 로그인해 주세요.')).toBeVisible()
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('oreum.auth-resume') ?? '{}'))).toEqual({ step: 'PHOTO' })
@@ -181,6 +181,7 @@ test('asks for a fresh location check after OAuth when verification creation exp
   await page.goto('/?login=kakao')
   await expect(page.getByText('로그인이 복구되었습니다. 위치를 다시 확인해 주세요.')).toBeVisible()
   await expect(page.locator('#photos')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'GPS 위치 확인 시작' })).toBeFocused()
   expect(await page.evaluate(() => sessionStorage.getItem('oreum.auth-resume'))).toBeNull()
 })
 
@@ -197,9 +198,9 @@ test('restores a created verification after OAuth and asks the member to reselec
   await page.route('**/api/v1/oreums/oreum-1/verifications', route => route.fulfill({ json: { verificationId: 'verification-1' } }))
   await page.route('**/api/v1/verifications/verification-1/photos', route => route.fulfill({ status: 401 }))
   await page.goto('/')
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.locator('#photos').setInputFiles({ name: 'proof.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('photo') })
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
 
   await expect(page.getByText('로그인 세션이 만료되었습니다. 선택한 오름에서 다시 로그인해 주세요.')).toBeVisible()
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('oreum.auth-resume') ?? '{}'))).toEqual({ step: 'PHOTO', verificationId: 'verification-1' })
@@ -209,6 +210,7 @@ test('restores a created verification after OAuth and asks the member to reselec
   await expect(page.getByText('로그인이 복구되었습니다. 현장 사진을 다시 선택해 제출해 주세요.')).toBeVisible()
   await expect(page.getByText('보안을 위해 이전에 선택한 사진은 보관하지 않았습니다. 사진을 다시 선택해 주세요.')).toBeVisible()
   await expect(page.locator('#photos')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeFocused()
   expect(await page.locator('#photos').evaluate((input: HTMLInputElement) => input.files?.length ?? 0)).toBe(0)
   expect(await page.evaluate(() => sessionStorage.getItem('oreum.auth-resume'))).toBeNull()
 })
@@ -252,6 +254,6 @@ test('recognizes an expired previously authenticated session on reload', async (
   await stubBase(page)
   await page.goto('/')
   await expect(page.getByText('로그인 세션이 만료되었습니다. 선택한 오름에서 다시 로그인해 주세요.')).toBeVisible()
-  await expect(page.getByRole('link', { name: '카카오 로그인 후 인증하기' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '카카오 로그인하고 인증 시작' })).toBeVisible()
   expect(await page.evaluate(key => sessionStorage.getItem(key), AUTHENTICATED_SESSION_MARKER)).toBeNull()
 })

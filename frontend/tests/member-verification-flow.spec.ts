@@ -64,7 +64,7 @@ async function stubQualifiedLocation(page: Page) {
 }
 
 async function completeLocation(page: Page) {
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
   await expect(page.getByText('인증 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
 }
@@ -95,11 +95,11 @@ test('shows receipt id and server review status after photo submission without a
     mimeType: 'image/jpeg',
     buffer: Buffer.from('photo'),
   })
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
 
   await expect(page.getByTestId('receipt-id')).toHaveText(VERIFICATION_ID)
   await expect(page.getByTestId('review-status')).toHaveText('검토 대기')
-  await expect(page.getByRole('button', { name: '기록 보기' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '인증 기록 보기' })).toBeVisible()
   await expect(page.locator('#photos')).toBeHidden()
   await expect(page.getByText('간단한 한 줄 리뷰')).toHaveCount(0)
   expect(creations).toBe(1)
@@ -111,7 +111,7 @@ test('restores the same verification receipt after reload from /me/verifications
 
   await expect(page.getByTestId('receipt-id')).toHaveText(VERIFICATION_ID)
   await expect(page.getByTestId('review-status')).toHaveText('검토 대기')
-  await expect(page.getByRole('button', { name: '기록 보기' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '인증 기록 보기' })).toBeVisible()
   await expect(page.locator('#photos')).toBeHidden()
 })
 
@@ -136,7 +136,7 @@ test('record view shows the restored verification details', async ({ page }) => 
   await stubSignedInMember(page, [album('APPROVED', '현장 확인 완료')])
   await page.goto('/')
 
-  await page.getByRole('button', { name: '기록 보기' }).click()
+  await page.getByRole('button', { name: '인증 기록 보기' }).click()
   const record = page.getByRole('dialog', { name: '내 인증 기록' })
   await expect(record).toBeVisible()
   await expect(record.getByText(VERIFICATION_ID)).toBeVisible()
@@ -176,10 +176,10 @@ test('reuses the created verification id when photo upload is retried after fail
     mimeType: 'image/jpeg',
     buffer: Buffer.from('photo'),
   })
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
   await expect(page.getByText('사진을 제출하지 못했습니다. 같은 사진으로 다시 시도해 주세요.')).toBeVisible()
 
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
   await expect(page.getByTestId('receipt-id')).toHaveText(VERIFICATION_ID)
   expect(creations).toBe(1)
   expect(uploads).toBe(2)
@@ -194,17 +194,25 @@ test('keeps only the receipt id when server status refresh fails', async ({ page
     return route.fulfill({ json: { verificationId: VERIFICATION_ID, status: 'UPLOADED' } })
   })
   await page.route(`**/api/v1/verifications/${VERIFICATION_ID}/photos`, route => route.fulfill({ status: 201, json: { uploadedCount: 1 } }))
-  await page.route('**/api/v1/me/verifications', route => created ? route.fulfill({ status: 503 }) : route.fulfill({ json: [] }))
+  let failedRefreshes = 0
+  await page.route('**/api/v1/me/verifications', route => {
+    if (!created) return route.fulfill({ json: [] })
+    failedRefreshes += 1
+    return failedRefreshes === 1 ? route.fulfill({ status: 503 }) : route.fulfill({ json: [album('REVIEW_PENDING')] })
+  })
 
   await page.goto('/')
   await completeLocation(page)
   await page.locator('#photos').setInputFiles({ name: 'proof.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('photo') })
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
 
   await expect(page.getByTestId('receipt-id')).toHaveText(VERIFICATION_ID)
   await expect(page.getByTestId('review-status')).toHaveText('상태를 불러오지 못함')
   await expect(page.getByText('검토 대기', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '기록 보기' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '인증 기록 보기' })).toHaveCount(0)
+  await page.getByRole('button', { name: '검토 상태 다시 불러오기' }).click()
+  await expect(page.getByTestId('review-status')).toHaveText('검토 대기')
+  await expect(page.getByRole('button', { name: '인증 기록 보기' })).toBeVisible()
 })
 
 test('does not replace a new receipt with an older record for the same oreum', async ({ page }) => {
@@ -222,7 +230,7 @@ test('does not replace a new receipt with an older record for the same oreum', a
   await page.goto('/')
   await completeLocation(page)
   await page.locator('#photos').setInputFiles({ name: 'proof.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('photo') })
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
 
   await expect(page.getByTestId('receipt-id')).toHaveText(VERIFICATION_ID)
   await expect(page.getByTestId('review-status')).toHaveText('상태를 불러오지 못함')
@@ -272,7 +280,7 @@ test('an in-flight upload cannot restore member state after logout', async ({ pa
   await page.goto('/')
   await completeLocation(page)
   await page.locator('#photos').setInputFiles({ name: 'proof.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('photo') })
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
   await uploadStarted
   await page.getByRole('button', { name: '로그아웃' }).click()
   releaseUpload()
@@ -294,11 +302,11 @@ test('a restored draft does not leak stale details when post-upload refresh fail
 
   await page.goto('/')
   await page.locator('#photos').setInputFiles({ name: 'proof.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('photo') })
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
 
   await expect(page.getByTestId('receipt-id')).toHaveText(VERIFICATION_ID)
   await expect(page.getByTestId('review-status')).toHaveText('상태를 불러오지 못함')
-  await expect(page.getByRole('button', { name: '기록 보기' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '인증 기록 보기' })).toHaveCount(0)
 })
 
 test('a failed logout keeps the signed-in state visible and offers retry feedback', async ({ page }) => {
@@ -333,7 +341,7 @@ test('a delayed GPS response cannot restore verification state after logout', as
   await page.route('**/api/v1/auth/logout', route => route.fulfill({ status: 204 }))
   await page.goto('/')
 
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
   await challengeStarted
   await page.getByRole('button', { name: '로그아웃' }).click()
@@ -347,7 +355,7 @@ test('a delayed GPS response cannot restore verification state after logout', as
 test('record details behave as a keyboard modal and restore trigger focus', async ({ page }) => {
   await stubSignedInMember(page, [album('APPROVED')])
   await page.goto('/')
-  const trigger = page.getByRole('button', { name: '기록 보기' })
+  const trigger = page.getByRole('button', { name: '인증 기록 보기' })
   await trigger.click()
 
   const dialog = page.getByRole('dialog', { name: '내 인증 기록' })
@@ -387,7 +395,7 @@ test('a successful upload is retained when a concurrent logout fails', async ({ 
   await page.goto('/')
   await completeLocation(page)
   await page.locator('#photos').setInputFiles({ name: 'proof.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('photo') })
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
   await uploadStarted
   await page.getByRole('button', { name: '로그아웃' }).click()
   await logoutStarted

@@ -17,7 +17,7 @@ async function expectNoExampleOreum(page: Page) {
   await expect(page.getByText('해발 519m')).toHaveCount(0)
   await expect(page.getByText('약 1~2시간')).toHaveCount(0)
   await expect(page.getByText('정상 부근')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /인증 지점 확인/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /GPS 위치 확인 시작/ })).toHaveCount(0)
 }
 
 test('shows a truthful loading state until the oreum API responds', async ({ page }) => {

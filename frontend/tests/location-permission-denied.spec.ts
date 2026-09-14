@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function requestLocationPermission(page: Page) {
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
 }
 
@@ -40,7 +40,7 @@ test('shows a recoverable modal when the browser denies location permission', as
   }))
 
   await page.goto('/')
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
 
   const preflight = page.getByRole('dialog', { name: '위치 인증 전에 확인해 주세요' })
   await expect(preflight).toBeVisible()
@@ -60,7 +60,7 @@ test('shows a recoverable modal when the browser denies location permission', as
 
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('button', { name: /인증 지점 확인/ })).toBeFocused()
+  await expect(page.getByRole('button', { name: /GPS 위치 확인 시작/ })).toBeFocused()
 })
 
 test('skips the repeated preflight when geolocation permission is already granted', async ({ page }) => {
@@ -79,7 +79,7 @@ test('skips the repeated preflight when geolocation permission is already grante
   await page.route('**/api/v1/location-decisions', route => route.fulfill({ json: { verdict: 'QUALIFIED', distanceBucketMeters: 20 } }))
 
   await page.goto('/')
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
 
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByText('인증 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
@@ -95,7 +95,7 @@ test('opens recovery guidance immediately when permission is already denied', as
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] } }))
 
   await page.goto('/')
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
 
   await expect(page.getByRole('dialog', { name: '위치 권한이 필요해요' })).toBeVisible()
   await expect(page.getByRole('dialog', { name: '위치 인증 전에 확인해 주세요' })).toHaveCount(0)
@@ -114,7 +114,7 @@ test('ignores a delayed permission result after successful logout', async ({ pag
   await page.route('**/api/v1/auth/logout', route => route.fulfill({ status: 204 }))
 
   await page.goto('/')
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await expect(page.getByRole('button', { name: '위치 권한 확인 중…' })).toBeDisabled()
   await page.getByRole('button', { name: '로그아웃' }).click()
   await page.evaluate(() => (window as Window & { __resolvePermissionQuery: () => void }).__resolvePermissionQuery())
@@ -307,7 +307,7 @@ test('unlocks photo submission after a qualified location decision', async ({ pa
 
   await expect(page.getByText('인증 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
   await expect(page.locator('#photos')).toBeVisible()
-  await expect(page.getByRole('button', { name: '위치 인증 완료' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '현장 사진 선택하기' })).toBeEnabled()
 })
 
 test('allows a fresh location challenge retry after a decision response failure', async ({ page }) => {
@@ -335,7 +335,7 @@ test('allows a fresh location challenge retry after a decision response failure'
     : { json: { verdict: 'QUALIFIED', distanceBucketMeters: 20 } }))
 
   await page.goto('/')
-  const action = page.getByRole('button', { name: /인증 지점 확인/ })
+  const action = page.getByRole('button', { name: /GPS 위치 확인 시작/ })
   await action.click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
   await expect(page.getByText('위치 인증 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeVisible()
@@ -386,7 +386,7 @@ test('explains when a suspended member cannot submit photos after location appro
     mimeType: 'image/jpeg',
     buffer: Buffer.from('photo'),
   })
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
 
   await expect(page.getByText('현재 계정은 인증과 사진 제출을 할 수 없습니다. 계정 상태를 확인해 주세요.')).toBeVisible()
   expect(photoUploadRequested).toBe(false)

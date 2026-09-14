@@ -27,7 +27,7 @@ async function reachPhotoStep(page: Page, verdict: 'QUALIFIED' | 'REVIEW_REQUIRE
   await page.route('**/api/v1/location-decisions', route => route.fulfill({ json: { verdict, distanceBucketMeters: 20 } }))
 
   await page.goto('/')
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
   await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeVisible()
 }
@@ -164,7 +164,7 @@ test('submits the selected cover first while preserving the one-based cover cont
     return route.fulfill({ json: { uploaded: 2 } })
   })
 
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
   await expect(page.getByTestId('receipt-id')).toHaveText('verification-1')
 
   expect(multipart.indexOf('filename="cover.png"')).toBeLessThan(multipart.indexOf('filename="first.jpg"'))
@@ -192,7 +192,7 @@ test('locks editing after an uncertain upload and retries the same ordered batch
     return route.fulfill({ json: { uploaded: 2 } })
   })
 
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
   await expect(page.locator('#photos')).toBeDisabled()
   await expect(page.getByRole('button', { name: 'first.jpg 삭제' })).toBeDisabled()
   await expect(page.getByText('전송 결과가 확실하지 않아 사진 편집을 잠갔습니다. 같은 사진으로 다시 제출해 주세요.')).toBeVisible()
@@ -201,7 +201,7 @@ test('locks editing after an uncertain upload and retries the same ordered batch
   await expect(page.getByRole('button', { name: 'first.jpg 삭제' })).toBeDisabled()
   expect(await page.evaluate(() => (window as any).__photoUrls.revoked)).toEqual([])
 
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
   await expect(page.getByTestId('receipt-id')).toHaveText('verification-1')
   expect(creations).toBe(1)
   expect(uploads).toBe(2)
@@ -228,14 +228,14 @@ test('allows replacing a server-rejected photo and reuses its verification id', 
     return uploads === 1 ? route.fulfill({ status: 400 }) : route.fulfill({ json: { uploaded: 1 } })
   })
 
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
 
   await expect(page.getByText('서버가 사진 형식 또는 내용을 확인하지 못했습니다. 거절된 사진을 교체한 뒤 다시 제출해 주세요.')).toBeVisible()
   await expect(page.locator('#photos')).toBeEnabled()
   await expect(page.getByRole('radio', { name: 'spoofed.jpg 대표 사진' })).toBeEnabled()
   await expect(page.getByRole('button', { name: 'spoofed.jpg 삭제' })).toBeEnabled()
   await page.locator('#photos').setInputFiles(file('valid.png', 'image/png'))
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
 
   await expect(page.getByTestId('receipt-id')).toHaveText('verification-1')
   expect(creations).toBe(1)
@@ -250,7 +250,7 @@ test('locks the batch when the upload network result is unknown', async ({ page 
   await page.route('**/api/v1/oreums/oreum-1/verifications', route => route.fulfill({ json: { verificationId: 'verification-1' } }))
   await page.route('**/api/v1/verifications/verification-1/photos', route => route.abort('failed'))
 
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
 
   await expect(page.getByText('전송 결과가 확실하지 않아 사진 편집을 잠갔습니다. 같은 사진으로 다시 제출해 주세요.')).toBeVisible()
   await expect(page.locator('#photos')).toBeDisabled()
@@ -262,7 +262,7 @@ test('revokes previews when photo submission expires the session', async ({ page
   await page.locator('#photos').setInputFiles([file('first.jpg'), file('second.jpg')])
   await page.route('**/api/v1/oreums/oreum-1/verifications', route => route.fulfill({ status: 401 }))
 
-  await page.getByRole('button', { name: '사진 제출하기' }).click()
+  await page.getByRole('button', { name: '사진 제출' }).click()
 
   await expect(page.getByText('로그인 세션이 만료되었습니다. 선택한 오름에서 다시 로그인해 주세요.')).toBeVisible()
   expect(await page.evaluate(() => (window as any).__photoUrls.revoked)).toEqual(['blob:oreum-1', 'blob:oreum-2'])

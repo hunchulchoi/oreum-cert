@@ -38,7 +38,7 @@ async function grantLocation(page: Page) {
 }
 
 async function requestLocationPermission(page: Page) {
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: 'GPS 위치 확인 시작' }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
 }
 
@@ -52,7 +52,7 @@ test('initial load shows an unmeasured state without distance or completion clai
   await expect(page.locator('.steps article').first().locator('em')).toHaveText('진행 전')
   await expect(page.getByText('68m')).toBeHidden()
   await expect(page.getByText('확인 완료')).toBeHidden()
-  await expect(page.getByRole('button', { name: /인증 지점 확인/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'GPS 위치 확인 시작' })).toBeEnabled()
 })
 
 test('a failed location attempt keeps the unmeasured state', async ({ page }) => {
@@ -69,7 +69,7 @@ test('a failed location attempt keeps the unmeasured state', async ({ page }) =>
   await expect(page.locator('.dial .target b')).toHaveText('—')
   await expect(page.locator('.result strong')).toContainText('—')
   await expect(page.locator('.steps article').first().locator('em')).toHaveText('진행 전')
-  await expect(page.getByRole('button', { name: /인증 지점 확인/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'GPS 위치 확인 시작' })).toBeEnabled()
   await expect(page.locator('#photos')).toBeHidden()
 })
 
@@ -85,7 +85,7 @@ test('a qualified decision shows the measured distance bucket, not zero', async 
   await expect(page.locator('.dial .target b')).toHaveText('20m')
   await expect(page.locator('.result strong')).toContainText('완료')
   await expect(page.locator('.steps article').first().locator('em')).toHaveText('확인 완료')
-  await expect(page.getByRole('button', { name: '위치 인증 완료' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '현장 사진 선택하기' })).toBeEnabled()
 })
 
 test('a review-required decision shows review state and leads to photo submission', async ({ page }) => {
@@ -101,13 +101,13 @@ test('a review-required decision shows review state and leads to photo submissio
   await expect(page.locator('.dial .target b')).toHaveText('100m')
   await expect(page.locator('.result strong')).toContainText('검토 필요')
   await expect(page.locator('.steps article').first().locator('em')).toHaveText('검토 필요')
-  const cta = page.getByRole('button', { name: '검토 필요 · 사진 첨부하기' })
+  const cta = page.getByRole('button', { name: '현장 사진 선택하기' })
   await expect(cta).toBeEnabled()
   await expect(page.locator('#photos')).toBeVisible()
   await expect(page.getByText('위치 인증 완료')).toBeHidden()
 
   await cta.click()
-  await expect(page.locator('#photos')).toBeFocused()
+  await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeFocused()
 })
 
 test('the dial radius follows the API even when Kakao Maps is disabled', async ({ page }) => {

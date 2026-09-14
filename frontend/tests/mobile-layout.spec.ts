@@ -17,7 +17,7 @@ test('keeps the location controls inside a 360px viewport with a 44px touch targ
   await page.goto('/')
 
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
-  const locationButton = page.getByRole('button', { name: /내 위치/ })
+  const locationButton = page.getByRole('button', { name: 'GPS 위치 확인 시작' })
   await expect(locationButton).toBeVisible()
   await expect.poll(async () => (await locationButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
 })
@@ -39,7 +39,7 @@ test('keeps the location-permission modal close control at a 44px touch target',
   }))
 
   await page.goto('/')
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
 
   const closeButton = page.getByRole('button', { name: '안내 닫기' })
@@ -54,7 +54,7 @@ test('keeps the mobile permission preflight within 360px with a usable request a
   }))
 
   await page.goto('/')
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
 
   const dialog = page.getByRole('dialog', { name: '위치 인증 전에 확인해 주세요' })
   const requestButton = dialog.getByRole('button', { name: '위치 권한 요청하기' })
@@ -72,7 +72,7 @@ test('keeps the primary certification action inside a 430px viewport', async ({ 
   await page.goto('/')
 
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
-  const action = page.getByRole('button', { name: /인증 지점 확인/ })
+  const action = page.getByRole('button', { name: /GPS 위치 확인 시작/ })
   await expect(action).toBeVisible()
   const actionBox = await action.boundingBox()
   expect(actionBox?.x).toBeGreaterThanOrEqual(0)
@@ -87,7 +87,7 @@ test('keeps denied-permission guidance scrollable in a short landscape viewport'
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] } }))
 
   await page.goto('/')
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   const dialog = page.getByRole('dialog', { name: '위치 권한이 필요해요' })
   const panel = dialog.locator('.permission-modal__panel')
 
@@ -124,6 +124,7 @@ for (const width of [360, 390, 430, 768]) {
 
 test('keeps the card and compass separate with enlarged text', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 1000 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
@@ -146,7 +147,7 @@ test('keeps the card and compass separate with enlarged text', async ({ page }) 
   }))
   await page.goto('/')
   await page.evaluate(() => { document.body.style.zoom = '1.5' })
-  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
   await expect(page.locator('.target b')).toHaveText('20m')
 
