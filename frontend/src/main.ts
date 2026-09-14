@@ -60,6 +60,12 @@ const App = {
     const distanceBucket = ref<number | null>(null)
     const radiusMeters = computed(() => mapLocation.value?.radiusMeters ?? null)
     const photoInput = ref<HTMLInputElement | null>(null)
+    const dialDistance = computed(() => distanceBucket.value === null ? '—' : distanceBucket.value + 'm')
+    const dialRadius = computed(() => radiusMeters.value === null ? '—' : radiusMeters.value + 'm')
+    const dialLabel = computed(() => radiusMeters.value === null ? 'GPS 인증 반경 확인 중' : `GPS 인증 반경 ${radiusMeters.value}m`)
+    const resultBadge = computed(() => !measured.value ? '—' : verdict.value === 'QUALIFIED' ? '완료' : '검토 필요')
+    const stepOneState = computed(() => !measured.value ? '진행 전' : verdict.value === 'QUALIFIED' ? '확인 완료' : '검토 필요')
+    const ctaLabel = computed(() => busy.value ? '위치 측정 중…' : verdict.value === 'QUALIFIED' ? '위치 인증 완료' : verdict.value === 'REVIEW_REQUIRED' ? '검토 필요 · 사진 첨부하기' : '⌾ 인증 지점 확인  →')
 
     watch([locationPermissionDenied, locationPermissionPreflight], async ([denied, preflight]) => {
       if (!denied && !preflight) return
@@ -265,7 +271,7 @@ const App = {
       }
     }
 
-    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, locationPermissionPreflight, locationPermissionDenied, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, selectPhotos, submitPhotos, integrations, profile, mapElement, mapLocation, mapStatus, mapReady, logout }
+    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, selectPhotos, submitPhotos, integrations, profile, mapElement, mapLocation, mapStatus, mapReady, logout }
   },
   template: `
     <main class="app">
@@ -309,9 +315,9 @@ const App = {
             <em>{{ oreum?.difficulty || '쉬움' }}</em><p>{{ oreum?.summary || '넓은 능선과 탁 트인 조망이 매력적인 오름' }}</p>
             <hr><dl><div><dt>▲</dt><dd>{{ oreum?.region || '제주특별자치도 애월읍' }}</dd></div><div><dt>●</dt><dd>인증 지점<br>정상 부근</dd></div><div><dt>▤</dt><dd>권장 소요 시간<br>약 1~2시간</dd></div></dl>
           </aside>
-          <div class="dial" :class="{ done: verdict === 'QUALIFIED', review: verdict === 'REVIEW_REQUIRED' }" :aria-label="radiusMeters === null ? 'GPS 인증 반경 확인 중' : 'GPS 인증 반경 ' + radiusMeters + 'm'">
+          <div class="dial" :class="{ done: verdict === 'QUALIFIED', review: verdict === 'REVIEW_REQUIRED' }" :aria-label="dialLabel">
             <span class="compass north">N</span><span class="compass west">W</span><span class="compass east">E</span><span class="compass south">S</span>
-            <div class="outer-ring"></div><div class="inner-ring"></div><div class="mountain">▲<small>{{ oreum?.name || '새별오름' }}<br>{{ oreum?.altitudeMeters || 519 }}m</small></div><div class="target"><i></i><b>{{ distanceBucket === null ? '—' : distanceBucket + 'm' }}</b></div><strong class="radius">{{ radiusMeters === null ? '—' : radiusMeters + 'm' }}<small>인증 기준</small></strong>
+            <div class="outer-ring"></div><div class="inner-ring"></div><div class="mountain">▲<small>{{ oreum?.name || '새별오름' }}<br>{{ oreum?.altitudeMeters || 519 }}m</small></div><div class="target"><i></i><b>{{ dialDistance }}</b></div><strong class="radius">{{ dialRadius }}<small>인증 기준</small></strong>
           </div>
           <button class="position-chip" @click="openLocationPermissionPreflight" :disabled="busy || measured || !oreum">⌾ 내 위치</button>
         </section>
@@ -320,9 +326,9 @@ const App = {
           <div ref="mapElement" class="kakao-map" :data-map-ready="mapReady || undefined" role="img" :aria-label="(oreum?.name || '오름') + ' 인증 지점 지도'"></div>
           <p v-if="mapStatus" class="map-status" role="status">{{ mapStatus }}</p>
         </section>
-        <section class="result" aria-live="polite"><span class="info">i</span><div><b>{{ measured ? '위치 판정 결과' : '위치 인증을 시작해 주세요.' }}</b><p>{{ status }}</p></div><strong>{{ measured ? (verdict === 'QUALIFIED' ? '완료' : '검토 필요') : '—' }}<small>{{ measured ? '' : '아직 측정 전' }}</small></strong></section>
-        <section class="steps"><div class="steps-heading"><h2>인증 진행 상황</h2><p>오름 인증은 이렇게 진행돼요.</p></div><div class="step-line"><i></i><i></i></div><article :class="{ active: measured }"><b>1</b><span class="step-icon">⌾</span><strong>GPS 위치 확인</strong><em>{{ measured ? (verdict === 'QUALIFIED' ? '확인 완료' : '검토 필요') : '진행 전' }}</em></article><article :class="{ active: measured }"><b>2</b><span class="step-icon">▣</span><strong>현장 사진 촬영</strong><em>{{ measured ? '사진을 첨부해요' : '곧 진행돼요' }}</em></article><article><b>3</b><span class="step-icon">▤</span><strong>간단한 한 줄 리뷰</strong><em>곧 진행돼요</em></article></section>
-        <button class="primary-action" @click="primaryAction" :disabled="busy || verdict === 'QUALIFIED' || !oreum">{{ busy ? '위치 측정 중…' : verdict === 'QUALIFIED' ? '위치 인증 완료' : verdict === 'REVIEW_REQUIRED' ? '검토 필요 · 사진 첨부하기' : '⌾ 인증 지점 확인  →' }}</button>
+        <section class="result" aria-live="polite"><span class="info">i</span><div><b>{{ measured ? '위치 판정 결과' : '위치 인증을 시작해 주세요.' }}</b><p>{{ status }}</p></div><strong>{{ resultBadge }}<small v-if="!measured">아직 측정 전</small></strong></section>
+        <section class="steps"><div class="steps-heading"><h2>인증 진행 상황</h2><p>오름 인증은 이렇게 진행돼요.</p></div><div class="step-line"><i></i><i></i></div><article :class="{ active: measured }" :aria-current="measured ? undefined : 'step'"><b>1</b><span class="step-icon">⌾</span><strong>GPS 위치 확인</strong><em>{{ stepOneState }}</em></article><article :class="{ active: measured }" :aria-current="measured ? 'step' : undefined"><b>2</b><span class="step-icon">▣</span><strong>현장 사진 촬영</strong><em>{{ measured ? '사진을 첨부해요' : '곧 진행돼요' }}</em></article><article><b>3</b><span class="step-icon">▤</span><strong>간단한 한 줄 리뷰</strong><em>곧 진행돼요</em></article></section>
+        <button class="primary-action" @click="primaryAction" :disabled="busy || verdict === 'QUALIFIED' || !oreum">{{ ctaLabel }}</button>
         <p class="privacy">▣ 이용자의 위치와 촬영한 사진은 오름 인증 목적으로만 사용되며, 안전하게 보호됩니다.</p>
         <nav><b>⌂<span>오름하기</span></b><b>⌑<span>기록하기</span></b><b>△<span>나의 오름</span></b><b>☰<span>더보기</span></b></nav>
       </section>
