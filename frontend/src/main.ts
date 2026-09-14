@@ -292,6 +292,7 @@ const App = {
       mapLocation.value = null
       mapReady.value = false
       mapStatus.value = ''
+      if (navigationSection.value === 'record') await syncNavigationFromUrl()
       try {
         const loadedOreum = await loadInitialOreum()
         if (!loadedOreum) {

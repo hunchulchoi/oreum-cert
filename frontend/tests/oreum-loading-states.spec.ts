@@ -302,3 +302,34 @@ for (const state of ['error', 'empty'] as const) {
     await expect(page.getByText(/아직 확인할 인증 기록이 없습니다/)).toHaveCount(0)
   })
 }
+
+for (const state of ['error', 'empty'] as const) {
+  test(`updates record guidance immediately when ${state} retry starts loading`, async ({ page }) => {
+    await mockSession(page)
+    let releaseRetry!: () => void
+    const retryGate = new Promise<void>(resolve => { releaseRetry = resolve })
+    let requests = 0
+    await page.route('**/api/v1/oreums?size=1', async route => {
+      requests += 1
+      if (requests === 1) {
+        return state === 'error'
+          ? route.fulfill({ status: 500 })
+          : route.fulfill({ json: { items: [] } })
+      }
+      await retryGate
+      return route.fulfill({ json: { items: [OREUM] } })
+    })
+
+    await page.goto('/#record')
+    const previousGuidance = state === 'error'
+      ? '오름 정보를 불러오지 못해 인증 기록을 확인할 수 없어요.'
+      : '등록된 오름이 없어 확인할 인증 기록을 선택할 수 없어요.'
+    await expect(page.getByText(previousGuidance)).toBeVisible()
+    await page.getByRole('button', { name: state === 'error' ? '오름 다시 불러오기' : '오름 다시 찾기' }).click()
+
+    await expect(page.getByText('오름 정보를 불러온 뒤 인증 기록을 확인할 수 있어요.')).toBeVisible()
+    await expect(page.getByText(previousGuidance)).toHaveCount(0)
+    releaseRetry()
+    await expect(page.getByRole('heading', { name: OREUM.name })).toBeVisible()
+  })
+}
