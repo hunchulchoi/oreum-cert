@@ -37,8 +37,8 @@ test('shows a recoverable modal when the browser denies location permission', as
 
   const preflight = page.getByRole('dialog', { name: '위치 인증 전에 확인해 주세요' })
   await expect(preflight).toBeVisible()
-  await expect(preflight.getByText('위치 권한을 차단하면 이 기기에서는 인증을 진행할 수 없어요.')).toBeVisible()
-  await expect(preflight.getByText('차단한 뒤에도 브라우저 설정에서 위치를 다시 허용하면 인증할 수 있어요.')).toBeVisible()
+  await expect(preflight.getByText('현재 위치가 인증 지점 반경 안인지 확인해 오름 인증을 시작합니다.')).toBeVisible()
+  await expect(preflight.getByText('허용하면 이 화면에서 바로 GPS 판정을 진행할 수 있어요.')).toBeVisible()
   expect(await page.evaluate(() => (window as Window & { __locationRequests: number }).__locationRequests)).toBe(0)
   await expect(page.getByRole('button', { name: '위치 권한 요청하기' })).toBeFocused()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
@@ -54,6 +54,94 @@ test('shows a recoverable modal when the browser denies location permission', as
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('button', { name: /인증 지점 확인/ })).toBeFocused()
+})
+
+test('skips the repeated preflight when geolocation permission is already granted', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: async () => ({ state: 'granted' }) },
+    })
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: (success: PositionCallback) => success({ coords: { latitude: 33.52, longitude: 126.83, accuracy: 10 }, timestamp: Date.now() } as GeolocationPosition) },
+    })
+  })
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] } }))
+  await page.route('**/api/v1/oreums/oreum-1/location-challenges', route => route.fulfill({ json: { id: 'challenge-1', nonce: 'nonce-1' } }))
+  await page.route('**/api/v1/location-decisions', route => route.fulfill({ json: { verdict: 'QUALIFIED', distanceBucketMeters: 20 } }))
+
+  await page.goto('/')
+  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByText('인증 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
+})
+
+test('opens recovery guidance immediately when permission is already denied', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: async () => ({ state: 'denied' }) },
+    })
+  })
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] } }))
+
+  await page.goto('/')
+  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+
+  await expect(page.getByRole('dialog', { name: '위치 권한이 필요해요' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '위치 인증 전에 확인해 주세요' })).toHaveCount(0)
+})
+
+test('ignores a delayed permission result after successful logout', async ({ page }) => {
+  await page.addInitScript(() => {
+    let resolveQuery!: (value: { state: string }) => void
+    const queryResult = new Promise<{ state: string }>(resolve => { resolveQuery = resolve })
+    Object.defineProperty(window, '__resolvePermissionQuery', { configurable: true, value: () => resolveQuery({ state: 'denied' }) })
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: () => queryResult } })
+  })
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] } }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '검수회원' } }))
+  await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/auth/logout', route => route.fulfill({ status: 204 }))
+
+  await page.goto('/')
+  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await expect(page.getByRole('button', { name: '위치 권한 확인 중…' })).toBeDisabled()
+  await page.getByRole('button', { name: '로그아웃' }).click()
+  await page.evaluate(() => (window as Window & { __resolvePermissionQuery: () => void }).__resolvePermissionQuery())
+
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByText('중앙의 목표 지점으로 이동하면 인증할 수 있어요.')).toBeVisible()
+})
+
+test('deduplicates rapid permission checks and starts one GPS challenge', async ({ page }) => {
+  await page.addInitScript(() => {
+    let queries = 0
+    Object.defineProperty(window, '__permissionQueries', { configurable: true, get: () => queries })
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: async () => { queries += 1; await new Promise(resolve => setTimeout(resolve, 100)); return { state: 'granted' } } },
+    })
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: (success: PositionCallback) => success({ coords: { latitude: 33.52, longitude: 126.83, accuracy: 10 }, timestamp: Date.now() } as GeolocationPosition) },
+    })
+  })
+  let challenges = 0
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] } }))
+  await page.route('**/api/v1/oreums/oreum-1/location-challenges', route => { challenges += 1; return route.fulfill({ json: { id: 'challenge-1', nonce: 'nonce-1' } }) })
+  await page.route('**/api/v1/location-decisions', route => route.fulfill({ json: { verdict: 'QUALIFIED', distanceBucketMeters: 20 } }))
+
+  await page.goto('/')
+  const action = page.locator('.primary-action')
+  await action.dispatchEvent('click')
+  await action.dispatchEvent('click')
+
+  await expect(page.getByText('인증 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
+  expect(await page.evaluate(() => (window as Window & { __permissionQueries: number }).__permissionQueries)).toBe(1)
+  expect(challenges).toBe(1)
 })
 
 test('does not unlock photo submission when the location decision API fails', async ({ page }) => {

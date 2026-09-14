@@ -119,6 +119,7 @@ const App = {
     const recordTrigger = ref<HTMLElement | null>(null)
     const locationPermissionPreflight = ref(false)
     const locationPermissionDenied = ref(false)
+    const permissionCheckBusy = ref(false)
     const permissionCloseButton = ref<HTMLButtonElement | null>(null)
     const permissionRequestButton = ref<HTMLButtonElement | null>(null)
     const locationTrigger = ref<HTMLElement | null>(null)
@@ -140,7 +141,7 @@ const App = {
     const dialLabel = computed(() => radiusMeters.value === null ? 'GPS 인증 반경 확인 중' : `GPS 인증 반경 ${radiusMeters.value}m`)
     const resultBadge = computed(() => !measured.value ? '—' : verdict.value === 'QUALIFIED' ? '완료' : '검토 필요')
     const stepOneState = computed(() => !measured.value ? '진행 전' : verdict.value === 'QUALIFIED' ? '확인 완료' : '검토 필요')
-    const ctaLabel = computed(() => submitted.value ? '인증 접수 완료' : busy.value ? '위치 측정 중…' : verdict.value === 'QUALIFIED' ? '위치 인증 완료' : verdict.value === 'REVIEW_REQUIRED' ? '검토 필요 · 사진 첨부하기' : '⌾ 인증 지점 확인  →')
+    const ctaLabel = computed(() => submitted.value ? '인증 접수 완료' : permissionCheckBusy.value ? '위치 권한 확인 중…' : busy.value ? '위치 측정 중…' : verdict.value === 'QUALIFIED' ? '위치 인증 완료' : verdict.value === 'REVIEW_REQUIRED' ? '검토 필요 · 사진 첨부하기' : '⌾ 인증 지점 확인  →')
     const receiptVisible = computed(() => submitted.value && verificationId.value !== null)
     const reviewStatusLabel = computed(() => receiptStatusUnavailable.value
       ? '상태를 불러오지 못함'
@@ -295,6 +296,7 @@ const App = {
         uploadBusy.value = false
         locationPermissionPreflight.value = false
         locationPermissionDenied.value = false
+        permissionCheckBusy.value = false
         status.value = '중앙의 목표 지점으로 이동하면 인증할 수 있어요.'
       } catch {
         logoutStatus.value = '로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.'
@@ -391,9 +393,29 @@ const App = {
       locationTrigger.value?.focus()
     }
 
-    function openLocationPermissionPreflight() {
-      if (!oreum.value || busy.value || measured.value || submitted.value) return
+    async function openLocationPermissionPreflight() {
+      if (!oreum.value || busy.value || permissionCheckBusy.value || measured.value || submitted.value) return
+      const generation = sessionGeneration
       locationTrigger.value = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      permissionCheckBusy.value = true
+      try {
+        const permission = await navigator.permissions?.query({ name: 'geolocation' })
+        if (generation !== sessionGeneration || !oreum.value || measured.value || submitted.value) return
+        if (permission?.state === 'granted') {
+          await measure()
+          return
+        }
+        if (permission?.state === 'denied') {
+          locationPermissionDenied.value = true
+          return
+        }
+      } catch {
+        if (generation !== sessionGeneration || !oreum.value || measured.value || submitted.value) return
+        // Browsers without a usable Permissions API still use the explanatory preflight.
+      } finally {
+        if (generation === sessionGeneration) permissionCheckBusy.value = false
+      }
+      if (generation !== sessionGeneration || measured.value || submitted.value) return
       locationPermissionPreflight.value = true
     }
 
@@ -499,7 +521,7 @@ const App = {
       recordTrigger.value?.focus()
     }
 
-    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, verificationId, submitted, selectPhotos, submitPhotos, integrations, profile, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, openRecordView, closeRecordView }
+    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, verificationId, submitted, selectPhotos, submitPhotos, integrations, profile, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, openRecordView, closeRecordView }
   },
   template: `
     <main class="app">
@@ -509,8 +531,8 @@ const App = {
           <button ref="permissionCloseButton" class="permission-modal__close" type="button" aria-label="안내 닫기" @click="closePermissionModal">×</button>
           <template v-if="locationPermissionPreflight">
             <p class="permission-modal__icon" aria-hidden="true">⌾</p><h2 id="permission-title">위치 인증 전에 확인해 주세요</h2>
-            <p class="permission-modal__summary">위치 권한을 차단하면 이 기기에서는 인증을 진행할 수 없어요.</p>
-            <p class="permission-modal__hint">차단한 뒤에도 브라우저 설정에서 위치를 다시 허용하면 인증할 수 있어요.</p>
+            <p class="permission-modal__summary">현재 위치가 인증 지점 반경 안인지 확인해 오름 인증을 시작합니다.</p>
+            <p class="permission-modal__hint">허용하면 이 화면에서 바로 GPS 판정을 진행할 수 있어요.</p>
             <p class="permission-modal__note">위치는 인증 판정에만 사용되고, 원본 좌표는 저장하지 않습니다.</p>
             <button ref="permissionRequestButton" type="button" @click="requestLocationPermission">위치 권한 요청하기</button>
           </template>
@@ -547,7 +569,7 @@ const App = {
             <span class="compass north">N</span><span class="compass west">W</span><span class="compass east">E</span><span class="compass south">S</span>
             <div class="outer-ring"></div><div class="inner-ring"></div><div class="mountain">▲<small>{{ oreum?.name || '새별오름' }}<br>{{ oreum?.altitudeMeters || 519 }}m</small></div><div class="target"><i></i><b>{{ dialDistance }}</b></div><strong class="radius">{{ dialRadius }}<small>인증 기준</small></strong>
           </div>
-          <button class="position-chip" @click="openLocationPermissionPreflight" :disabled="submitted || busy || measured || !oreum">⌾ 내 위치</button>
+          <button class="position-chip" @click="openLocationPermissionPreflight" :disabled="submitted || busy || permissionCheckBusy || measured || !oreum">⌾ 내 위치</button>
         </section>
         <section v-if="integrations?.kakao.maps.enabled" class="map-section" aria-labelledby="map-title">
           <div class="map-heading"><div><h2 id="map-title">오름 인증 지점</h2><p>{{ mapLocation ? mapLocation.label + ' · 인증 반경 ' + mapLocation.radiusMeters + 'm' : '카카오맵에서 인증 지점을 확인하세요.' }}</p></div><span>지도가 열리지 않아도 위치 인증은 계속할 수 있어요</span></div>
@@ -566,7 +588,7 @@ const App = {
           </dl>
           <button v-if="activeVerification" type="button" class="record-action" @click="openRecordView">기록 보기</button>
         </section>
-        <button class="primary-action" @click="primaryAction" :disabled="submitted || busy || verdict === 'QUALIFIED' || !oreum">{{ ctaLabel }}</button>
+        <button class="primary-action" @click="primaryAction" :disabled="submitted || busy || permissionCheckBusy || verdict === 'QUALIFIED' || !oreum">{{ ctaLabel }}</button>
         <p class="privacy">▣ 이용자의 위치와 촬영한 사진은 오름 인증 목적으로만 사용되며, 안전하게 보호됩니다.</p>
         <nav><b>⌂<span>오름하기</span></b><button type="button" class="nav-item" :disabled="!activeVerification" @click="openRecordView">⌑<span>기록하기</span></button><b>△<span>나의 오름</span></b><b>☰<span>더보기</span></b></nav>
       </section>

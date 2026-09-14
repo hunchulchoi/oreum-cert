@@ -71,3 +71,21 @@ test('keeps the primary certification action inside a 430px viewport', async ({ 
   expect(actionBox?.x).toBeGreaterThanOrEqual(0)
   expect((actionBox?.x ?? 0) + (actionBox?.width ?? 0)).toBeLessThanOrEqual(430)
 })
+
+test('keeps denied-permission guidance scrollable in a short landscape viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 })
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'denied' }) } })
+  })
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] } }))
+
+  await page.goto('/')
+  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  const dialog = page.getByRole('dialog', { name: '위치 권한이 필요해요' })
+  const panel = dialog.locator('.permission-modal__panel')
+
+  await expect(dialog).toBeVisible()
+  await expect.poll(async () => (await panel.boundingBox())?.height ?? 999).toBeLessThanOrEqual(272)
+  await expect.poll(() => panel.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
+  await expect(dialog.getByRole('button', { name: '안내 닫기' })).toBeVisible()
+})
