@@ -88,21 +88,44 @@ test('a qualified decision shows the measured distance bucket, not zero', async 
   await expect(page.getByRole('button', { name: '위치 인증 완료' })).toBeDisabled()
 })
 
-test('a review-required decision shows review state and invites photo submission', async ({ page }) => {
+test('a review-required decision shows review state and leads to photo submission', async ({ page }) => {
   await mockOreum(page)
   await page.route('**/api/v1/location-decisions', route => route.fulfill({
-    json: { verdict: 'REVIEW_REQUIRED', distanceMeters: 100 },
+    json: { verdict: 'REVIEW_REQUIRED', distanceBucketMeters: 100 },
   }))
   await grantLocation(page)
   await page.goto('/')
   await requestLocationPermission(page)
 
   await expect(page.getByText('자동 인증 대신 검토가 필요합니다. 현장 사진을 첨부해 주세요.')).toBeVisible()
+  await expect(page.locator('.dial .target b')).toHaveText('100m')
   await expect(page.locator('.result strong')).toContainText('검토 필요')
   await expect(page.locator('.steps article').first().locator('em')).toHaveText('검토 필요')
-  await expect(page.getByRole('button', { name: /검토 필요/ })).toBeDisabled()
+  const cta = page.getByRole('button', { name: '검토 필요 · 사진 첨부하기' })
+  await expect(cta).toBeEnabled()
   await expect(page.locator('#photos')).toBeVisible()
   await expect(page.getByText('위치 인증 완료')).toBeHidden()
+
+  await cta.click()
+  await expect(page.locator('#photos')).toBeFocused()
+})
+
+test('the dial radius follows the API even when Kakao Maps is disabled', async ({ page }) => {
+  await page.route('**/api/v1/public/integrations', route => route.fulfill({
+    json: { kakao: { oauthEnabled: false, maps: { enabled: false, javascriptKey: null } } },
+  }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401 }))
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+  }))
+  await page.route('**/api/v1/oreums/oreum-1', route => route.fulfill({
+    json: { mapLocation: { latitude: 33.5, longitude: 126.5, label: '검수 정상', radiusMeters: 250 } },
+  }))
+  await page.goto('/')
+
+  const dial = page.locator('.dial')
+  await expect(dial).toHaveAttribute('aria-label', 'GPS 인증 반경 250m')
+  await expect(dial.locator('.radius')).toContainText('250m')
 })
 
 test('the dial radius follows the verification point radius from the API', async ({ page }) => {

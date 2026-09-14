@@ -58,7 +58,8 @@ const App = {
     const mapReady = ref(false)
     const verdict = ref<'QUALIFIED' | 'REVIEW_REQUIRED' | null>(null)
     const distanceBucket = ref<number | null>(null)
-    const radiusMeters = computed(() => mapLocation.value?.radiusMeters ?? 100)
+    const radiusMeters = computed(() => mapLocation.value?.radiusMeters ?? null)
+    const photoInput = ref<HTMLInputElement | null>(null)
 
     watch([locationPermissionDenied, locationPermissionPreflight], async ([denied, preflight]) => {
       if (!denied && !preflight) return
@@ -85,20 +86,26 @@ const App = {
     })
 
     async function loadSelectedOreumMap() {
-      if (!oreum.value || !integrations.value?.kakao.maps.enabled || !integrations.value.kakao.maps.javascriptKey) return
+      if (!oreum.value) return
       try {
         const detailResponse = await fetch(`/api/v1/oreums/${oreum.value.id}`)
         if (!detailResponse.ok) throw new Error('map location unavailable')
         const detail = await detailResponse.json() as { mapLocation?: MapLocation }
         if (!detail.mapLocation) throw new Error('map location unavailable')
         mapLocation.value = detail.mapLocation
+      } catch {
+        mapStatus.value = '인증 지점 정보를 불러오지 못했습니다. 인증은 GPS로 계속 진행할 수 있어요.'
+        return
+      }
+      if (!integrations.value?.kakao.maps.enabled || !integrations.value.kakao.maps.javascriptKey) return
+      try {
         await nextTick()
         const maps = await loadKakaoMaps(integrations.value.kakao.maps.javascriptKey)
         if (!mapElement.value) return
-        const center = new maps.LatLng(detail.mapLocation.latitude, detail.mapLocation.longitude)
+        const center = new maps.LatLng(mapLocation.value.latitude, mapLocation.value.longitude)
         const map = new maps.Map(mapElement.value, { center, level: 4 })
         new maps.Marker({ position: center, map, title: `${oreum.value.name} 인증 지점` }).setMap(map)
-        new maps.Circle({ center, radius: detail.mapLocation.radiusMeters, strokeWeight: 2, strokeColor: '#f87828', strokeOpacity: .85, fillColor: '#f87828', fillOpacity: .16 }).setMap(map)
+        new maps.Circle({ center, radius: mapLocation.value.radiusMeters, strokeWeight: 2, strokeColor: '#f87828', strokeOpacity: .85, fillColor: '#f87828', fillOpacity: .16 }).setMap(map)
         mapReady.value = true
       } catch {
         mapStatus.value = '지도를 불러오지 못했습니다. 인증은 GPS로 계속 진행할 수 있어요.'
@@ -151,7 +158,7 @@ const App = {
         }
         measured.value = true
         verdict.value = decision.verdict === 'QUALIFIED' ? 'QUALIFIED' : 'REVIEW_REQUIRED'
-        distanceBucket.value = decision.verdict === 'QUALIFIED' ? decision.distanceBucketMeters : null
+        distanceBucket.value = decision.distanceBucketMeters ?? null
         status.value = decision.verdict === 'QUALIFIED'
           ? `인증 기준을 충족했습니다 · 거리 약 ${decision.distanceBucketMeters}m`
           : '자동 인증 대신 검토가 필요합니다. 현장 사진을 첨부해 주세요.'
@@ -195,6 +202,14 @@ const App = {
       if (!oreum.value || busy.value || measured.value) return
       locationTrigger.value = document.activeElement instanceof HTMLElement ? document.activeElement : null
       locationPermissionPreflight.value = true
+    }
+
+    function primaryAction() {
+      if (verdict.value === 'REVIEW_REQUIRED') {
+        photoInput.value?.focus()
+        return
+      }
+      openLocationPermissionPreflight()
     }
 
     function requestLocationPermission() {
@@ -250,7 +265,7 @@ const App = {
       }
     }
 
-    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, locationPermissionPreflight, locationPermissionDenied, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, selectPhotos, submitPhotos, integrations, profile, mapElement, mapLocation, mapStatus, mapReady, logout }
+    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, locationPermissionPreflight, locationPermissionDenied, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, selectPhotos, submitPhotos, integrations, profile, mapElement, mapLocation, mapStatus, mapReady, logout }
   },
   template: `
     <main class="app">
@@ -294,9 +309,9 @@ const App = {
             <em>{{ oreum?.difficulty || '쉬움' }}</em><p>{{ oreum?.summary || '넓은 능선과 탁 트인 조망이 매력적인 오름' }}</p>
             <hr><dl><div><dt>▲</dt><dd>{{ oreum?.region || '제주특별자치도 애월읍' }}</dd></div><div><dt>●</dt><dd>인증 지점<br>정상 부근</dd></div><div><dt>▤</dt><dd>권장 소요 시간<br>약 1~2시간</dd></div></dl>
           </aside>
-          <div class="dial" :class="{ done: measured }" :aria-label="'GPS 인증 반경 ' + radiusMeters + 'm'">
+          <div class="dial" :class="{ done: verdict === 'QUALIFIED', review: verdict === 'REVIEW_REQUIRED' }" :aria-label="radiusMeters === null ? 'GPS 인증 반경 확인 중' : 'GPS 인증 반경 ' + radiusMeters + 'm'">
             <span class="compass north">N</span><span class="compass west">W</span><span class="compass east">E</span><span class="compass south">S</span>
-            <div class="outer-ring"></div><div class="inner-ring"></div><div class="mountain">▲<small>{{ oreum?.name || '새별오름' }}<br>{{ oreum?.altitudeMeters || 519 }}m</small></div><div class="target"><i></i><b>{{ verdict === 'QUALIFIED' ? distanceBucket + 'm' : '—' }}</b></div><strong class="radius">{{ radiusMeters }}m<small>인증 기준</small></strong>
+            <div class="outer-ring"></div><div class="inner-ring"></div><div class="mountain">▲<small>{{ oreum?.name || '새별오름' }}<br>{{ oreum?.altitudeMeters || 519 }}m</small></div><div class="target"><i></i><b>{{ distanceBucket === null ? '—' : distanceBucket + 'm' }}</b></div><strong class="radius">{{ radiusMeters === null ? '—' : radiusMeters + 'm' }}<small>인증 기준</small></strong>
           </div>
           <button class="position-chip" @click="openLocationPermissionPreflight" :disabled="busy || measured || !oreum">⌾ 내 위치</button>
         </section>
@@ -307,11 +322,11 @@ const App = {
         </section>
         <section class="result" aria-live="polite"><span class="info">i</span><div><b>{{ measured ? '위치 판정 결과' : '위치 인증을 시작해 주세요.' }}</b><p>{{ status }}</p></div><strong>{{ measured ? (verdict === 'QUALIFIED' ? '완료' : '검토 필요') : '—' }}<small>{{ measured ? '' : '아직 측정 전' }}</small></strong></section>
         <section class="steps"><div class="steps-heading"><h2>인증 진행 상황</h2><p>오름 인증은 이렇게 진행돼요.</p></div><div class="step-line"><i></i><i></i></div><article :class="{ active: measured }"><b>1</b><span class="step-icon">⌾</span><strong>GPS 위치 확인</strong><em>{{ measured ? (verdict === 'QUALIFIED' ? '확인 완료' : '검토 필요') : '진행 전' }}</em></article><article :class="{ active: measured }"><b>2</b><span class="step-icon">▣</span><strong>현장 사진 촬영</strong><em>{{ measured ? '사진을 첨부해요' : '곧 진행돼요' }}</em></article><article><b>3</b><span class="step-icon">▤</span><strong>간단한 한 줄 리뷰</strong><em>곧 진행돼요</em></article></section>
-        <button class="primary-action" @click="openLocationPermissionPreflight" :disabled="busy || measured || !oreum">{{ busy ? '위치 측정 중…' : verdict === 'QUALIFIED' ? '위치 인증 완료' : verdict === 'REVIEW_REQUIRED' ? '검토 필요 · 사진으로 진행' : '⌾ 인증 지점 확인  →' }}</button>
+        <button class="primary-action" @click="primaryAction" :disabled="busy || verdict === 'QUALIFIED' || !oreum">{{ busy ? '위치 측정 중…' : verdict === 'QUALIFIED' ? '위치 인증 완료' : verdict === 'REVIEW_REQUIRED' ? '검토 필요 · 사진 첨부하기' : '⌾ 인증 지점 확인  →' }}</button>
         <p class="privacy">▣ 이용자의 위치와 촬영한 사진은 오름 인증 목적으로만 사용되며, 안전하게 보호됩니다.</p>
         <nav><b>⌂<span>오름하기</span></b><b>⌑<span>기록하기</span></b><b>△<span>나의 오름</span></b><b>☰<span>더보기</span></b></nav>
       </section>
-      <section v-if="measured" class="photo-submit"><label for="photos">현장 사진 <small>JPEG · PNG · WebP / 장당 10MB · 최대 10장</small></label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple @change="selectPhotos"><p aria-live="polite">{{ uploadStatus || '대표 사진은 첫 번째로 선택한 사진입니다. EXIF 위치 정보는 제거해 비공개 보관합니다.' }}</p><button @click="submitPhotos" :disabled="uploadBusy || !photos.length">{{ uploadBusy ? '사진 제출 중…' : '사진 제출하기' }}</button></section>
+      <section v-if="measured" class="photo-submit"><label for="photos">현장 사진 <small>JPEG · PNG · WebP / 장당 10MB · 최대 10장</small></label><input id="photos" ref="photoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple @change="selectPhotos"><p aria-live="polite">{{ uploadStatus || '대표 사진은 첫 번째로 선택한 사진입니다. EXIF 위치 정보는 제거해 비공개 보관합니다.' }}</p><button @click="submitPhotos" :disabled="uploadBusy || !photos.length">{{ uploadBusy ? '사진 제출 중…' : '사진 제출하기' }}</button></section>
     </main>`
 }
 
