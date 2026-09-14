@@ -53,8 +53,9 @@ test('a successful submission completes and cannot create another verification',
 
   await page.getByRole('button', { name: '사진 제출하기' }).click()
   await expect(page.getByText('사진을 비공개로 저장했습니다. 검토 대기 상태로 처리됩니다.')).toBeVisible()
-  const submit = page.getByRole('button', { name: /사진 제출 완료|사진 제출하기/ })
+  const submit = page.getByRole('button', { name: '사진 제출 완료' })
   await expect(submit).toBeDisabled()
+  await expect(page.locator('#photos')).toBeDisabled()
 
   expect(creations).toBe(1)
   expect(uploads).toBe(1)
@@ -85,14 +86,16 @@ test('an upload failure retries against the same verification instead of creatin
 
 test('rapid repeated clicks issue a single creation request', async ({ page }) => {
   let creations = 0
+  let uploads = 0
   await page.route('**/api/v1/oreums/oreum-1/verifications', async route => {
     creations += 1
     await new Promise(resolve => setTimeout(resolve, 150))
     return route.fulfill({ json: { verificationId: 'verification-1' } })
   })
-  await page.route('**/api/v1/verifications/verification-1/photos', route => route.fulfill({
-    json: { uploaded: 1 },
-  }))
+  await page.route('**/api/v1/verifications/verification-1/photos', route => {
+    uploads += 1
+    return route.fulfill({ json: { uploaded: 1 } })
+  })
   await reachPhotoStep(page)
 
   const submit = page.locator('.photo-submit button')
@@ -101,4 +104,5 @@ test('rapid repeated clicks issue a single creation request', async ({ page }) =
   await expect(page.getByText('사진을 비공개로 저장했습니다. 검토 대기 상태로 처리됩니다.')).toBeVisible()
 
   expect(creations).toBe(1)
+  expect(uploads).toBe(1)
 })

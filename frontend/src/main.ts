@@ -123,6 +123,14 @@ const App = {
     async function logout() {
       await fetch('/api/v1/auth/logout', { method: 'POST' })
       profile.value = null
+      verificationId.value = null
+      submitted.value = false
+      measured.value = false
+      verdict.value = null
+      distanceBucket.value = null
+      challengeId.value = null
+      photos.value = []
+      uploadStatus.value = ''
     }
 
     async function measure() {
@@ -226,6 +234,7 @@ const App = {
     }
 
     function selectPhotos(event: Event) {
+      if (submitted.value || uploadBusy.value) return
       photos.value = Array.from((event.target as HTMLInputElement).files ?? [])
       uploadStatus.value = photos.value.length ? `${photos.value.length}장을 선택했습니다. 첫 번째 사진이 대표 사진입니다.` : ''
     }
@@ -264,14 +273,24 @@ const App = {
         if (!uploaded.ok) {
           const problem = await uploaded.json().catch(() => null) as { code?: string } | null
           if (uploaded.status === 403 && problem?.code === 'MEMBER_SUSPENDED') throw new Error('member suspended')
+          if (uploaded.status === 404) {
+            verificationId.value = null
+            throw new Error('verification missing')
+          }
+          if (uploaded.status === 409) throw new Error('photo batch conflict')
           throw new Error('photo upload failed')
         }
         submitted.value = true
         uploadStatus.value = '사진을 비공개로 저장했습니다. 검토 대기 상태로 처리됩니다.'
       } catch (error) {
-        uploadStatus.value = error instanceof Error && error.message === 'member suspended'
+        const message = error instanceof Error ? error.message : ''
+        uploadStatus.value = message === 'member suspended'
           ? '현재 계정은 인증과 사진 제출을 할 수 없습니다. 계정 상태를 확인해 주세요.'
-          : '사진을 제출하지 못했습니다. 형식·용량을 확인한 뒤 다시 시도해 주세요.'
+          : message === 'verification missing'
+            ? '인증 기록을 찾을 수 없습니다. 다시 제출해 주세요.'
+            : message === 'photo batch conflict'
+              ? '이미 다른 사진이 등록된 인증이 있습니다. 검토가 끝난 뒤 다시 시도해 주세요.'
+              : '사진을 제출하지 못했습니다. 형식·용량을 확인한 뒤 다시 시도해 주세요.'
       } finally {
         uploadBusy.value = false
       }
@@ -338,7 +357,7 @@ const App = {
         <p class="privacy">▣ 이용자의 위치와 촬영한 사진은 오름 인증 목적으로만 사용되며, 안전하게 보호됩니다.</p>
         <nav><b>⌂<span>오름하기</span></b><b>⌑<span>기록하기</span></b><b>△<span>나의 오름</span></b><b>☰<span>더보기</span></b></nav>
       </section>
-      <section v-if="measured" class="photo-submit"><label for="photos">현장 사진 <small>JPEG · PNG · WebP / 장당 10MB · 최대 10장</small></label><input id="photos" ref="photoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple @change="selectPhotos"><p aria-live="polite">{{ uploadStatus || '대표 사진은 첫 번째로 선택한 사진입니다. EXIF 위치 정보는 제거해 비공개 보관합니다.' }}</p><button @click="submitPhotos" :disabled="uploadBusy || !photos.length || submitted">{{ submitted ? '사진 제출 완료' : uploadBusy ? '사진 제출 중…' : '사진 제출하기' }}</button></section>
+      <section v-if="measured" class="photo-submit"><label for="photos">현장 사진 <small>JPEG · PNG · WebP / 장당 10MB · 최대 10장</small></label><input id="photos" ref="photoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple :disabled="submitted || uploadBusy" @change="selectPhotos"><p aria-live="polite">{{ uploadStatus || '대표 사진은 첫 번째로 선택한 사진입니다. EXIF 위치 정보는 제거해 비공개 보관합니다.' }}</p><button @click="submitPhotos" :disabled="uploadBusy || !photos.length || submitted">{{ submitted ? '사진 제출 완료' : uploadBusy ? '사진 제출 중…' : '사진 제출하기' }}</button></section>
     </main>`
 }
 
