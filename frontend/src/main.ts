@@ -1005,27 +1005,27 @@ const App = {
           <button ref="oreumRetryButton" type="button" :disabled="oreumRetryBusy" @click="refreshInitialOreum">{{ oreumRetryBusy ? '불러오는 중…' : '오름 다시 불러오기' }}</button>
         </section>
         <template v-else-if="oreumLoadState === 'ready'">
-        <section class="terrain">
+        <section class="verification-flow" aria-label="오름 인증">
           <aside class="oreum-record">
             <small>선택한 오름</small><span v-if="oreum?.synthetic" class="synthetic-chip">가상 오름</span><h1>{{ oreum?.name }}</h1><b>{{ oreum?.synthetic ? '가상 설정 고도 ' : '해발 ' }}{{ oreum?.altitudeMeters }}m</b>
             <em>{{ oreum?.difficulty }}</em><p>{{ oreum?.summary }}</p>
             <hr><dl><div><dt>▲</dt><dd>{{ oreum?.synthetic ? '가상 설정 지역 · ' : '' }}{{ oreum?.region }}</dd></div><div><dt>●</dt><dd>실제 인증 지점 정보 미제공</dd></div><div><dt>▤</dt><dd>실제 소요 시간 정보 미제공</dd></div></dl>
           </aside>
+          <section class="result"><span class="info" aria-hidden="true">i</span><div class="result-visual" aria-hidden="true"><b>{{ measured ? '데모 위치 판정 결과' : '데모 위치 판정을 시작해\u00a0주세요.' }}</b><p>{{ status }}</p></div><strong class="result-visual" aria-hidden="true">{{ resultBadge }}<small v-if="!measured">아직 측정 전</small></strong><p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ resultAnnouncement }}</p></section>
+          <a v-if="profileResolved && !profile && integrations?.kakao.oauthEnabled" class="primary-action primary-action--link" href="/api/v1/auth/kakao">카카오 로그인하고 인증 시작</a>
+          <button v-else-if="canStartCertification && !submitted && (!measured || photos.length === 0)" ref="primaryActionButton" class="primary-action" @click="primaryAction" :disabled="busy || permissionCheckBusy || !oreum" :aria-busy="busy || permissionCheckBusy">{{ ctaLabel }}</button>
           <div class="dial" :class="{ done: verdict === 'QUALIFIED', review: verdict === 'REVIEW_REQUIRED' }" :aria-label="dialLabel">
             <span v-if="oreum?.synthetic" class="position-chip">가상 인증 지점</span>
             <span class="compass north">N</span><span class="compass west">W</span><span class="compass east">E</span><span class="compass south">S</span>
             <div class="outer-ring"></div><div class="inner-ring"></div><div class="mountain">▲<small>{{ oreum?.name }}<br>{{ oreum?.synthetic ? '설정 고도 ' : '' }}{{ oreum?.altitudeMeters }}m</small></div><div class="target"><i></i><b>{{ dialDistance }}</b></div><strong class="radius">{{ dialRadius }}<small>{{ oreum?.synthetic ? '데모 판정 기준' : '인증 기준' }}</small></strong>
           </div>
         </section>
-        <a v-if="profileResolved && !profile && integrations?.kakao.oauthEnabled" class="primary-action primary-action--link" href="/api/v1/auth/kakao">카카오 로그인하고 인증 시작</a>
-        <button v-else-if="canStartCertification && !submitted && (!measured || photos.length === 0)" ref="primaryActionButton" class="primary-action" @click="primaryAction" :disabled="busy || permissionCheckBusy || !oreum" :aria-busy="busy || permissionCheckBusy">{{ ctaLabel }}</button>
         <section v-if="integrations?.kakao.maps.enabled" class="map-section" aria-labelledby="map-title">
           <div class="map-heading"><div><h2 id="map-title">{{ oreum?.synthetic ? '가상 인증 지점' : '오름 인증 지점' }}</h2><p>{{ mapLocation ? (oreum?.synthetic ? '데모 설정 · ' : '') + mapLocation.label + ' · 인증 반경 ' + mapLocation.radiusMeters + 'm' : '판정 지점 정보를 불러오는 중입니다.' }}</p></div><span>{{ oreum?.synthetic ? '실제 방문 경로와 안전 정보로 사용하지 마세요' : '지도가 열리지 않아도 위치 인증은 계속할 수 있어요' }}</span></div>
           <div ref="mapElement" class="kakao-map" :data-map-ready="mapReady || undefined" :role="mapReady ? 'img' : undefined" :aria-label="mapReady ? (oreum?.name || '오름') + (oreum?.synthetic ? ' 가상 인증 지점 지도' : ' 인증 지점 지도') : undefined" :aria-hidden="mapReady ? undefined : 'true'"></div>
           <p class="map-status" role="status">{{ mapStatus || (mapLoading ? '지도를 불러오는 중…' : '') }}</p>
           <button v-if="mapStatus || mapLoading" type="button" class="map-retry" @click="retryMap">{{ mapLoading ? '지도 불러오는 중…' : '지도 다시 불러오기' }}</button>
         </section>
-        <section class="result"><span class="info" aria-hidden="true">i</span><div class="result-visual" aria-hidden="true"><b>{{ measured ? '데모 위치 판정 결과' : '데모 위치 판정을 시작해 주세요.' }}</b><p>{{ status }}</p></div><strong class="result-visual" aria-hidden="true">{{ resultBadge }}<small v-if="!measured">아직 측정 전</small></strong><p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ resultAnnouncement }}</p></section>
         <section class="steps steps--two" aria-labelledby="progress-title"><div class="steps-heading"><h2 id="progress-title">인증 진행 상황</h2><p>데모 GPS 판정 후 사진을 제출하면 합성 데이터 기록이 생성돼요.</p></div><div class="step-line" aria-hidden="true"><i></i></div><ol class="step-items" aria-labelledby="progress-title"><li :aria-current="!measured ? 'step' : undefined"><article :class="{ active: measured }"><b class="step-number" aria-hidden="true">1</b><span class="step-icon" aria-hidden="true">⌾</span><strong>GPS 위치 확인</strong><em>{{ stepOneState }}</em></article></li><li :aria-current="measured && !submitted ? 'step' : undefined"><article :class="{ active: measured }"><b class="step-number" aria-hidden="true">2</b><span class="step-icon" aria-hidden="true">▣</span><strong>현장 사진 제출</strong><em>{{ stepTwoState }}</em></article></li></ol></section>
         <section v-if="receiptVisible" class="receipt" aria-labelledby="receipt-title">
           <div class="receipt-heading"><h2 id="receipt-title" ref="receiptHeading" tabindex="-1">인증 접수</h2><p>합성 데이터 데모 기록이며 실제 방문 증명이 아닙니다.</p></div>

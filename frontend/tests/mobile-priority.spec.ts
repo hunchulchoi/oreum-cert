@@ -25,10 +25,20 @@ async function box(locator: Locator) {
   return value!
 }
 
+async function expectCertificationFlowDomOrder(page: Page) {
+  const order = await page.locator('.hero-frame').evaluate((hero) =>
+    [...hero.querySelectorAll('.oreum-record, .result, .primary-action, .dial, .map-section, .steps')]
+      .map(element => [...element.classList].find(name => ['oreum-record', 'result', 'primary-action', 'dial', 'map-section', 'steps'].includes(name))),
+  )
+  expect(order).toEqual(['oreum-record', 'result', 'primary-action', 'dial', 'map-section', 'steps'])
+}
+
 test('puts the ready mobile action before decorative and map content in the first viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await stubReadyApp(page)
   await page.goto('/')
+
+  await expectCertificationFlowDomOrder(page)
 
   const [card, result, action, dial, map, navigation] = await Promise.all([
     box(page.locator('.oreum-record')),
@@ -48,34 +58,72 @@ test('puts the ready mobile action before decorative and map content in the firs
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
+test('keeps desktop DOM and visual flow in certification priority order', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 1200 })
+  await stubReadyApp(page)
+  await page.goto('/')
+
+  await expectCertificationFlowDomOrder(page)
+  const [card, result, action, dial] = await Promise.all([
+    box(page.locator('.oreum-record')),
+    box(page.locator('.result')),
+    box(page.getByRole('button', { name: 'GPS 위치 확인 시작' })),
+    box(page.locator('.dial')),
+  ])
+
+  expect(card.y).toBeLessThanOrEqual(result.y)
+  expect(result.y + result.height).toBeLessThanOrEqual(action.y)
+  expect(action.y + action.height).toBeLessThanOrEqual(dial.y)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
+
 for (const width of [360, 390]) {
   test(`avoids orphaned Korean sentence endings at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await stubReadyApp(page)
     await page.goto('/')
 
-    for (const selector of ['.demo-disclosure span', '.result b', '.result .result-visual p', '.steps-heading p', '.privacy']) {
+    for (const selector of ['.demo-disclosure span', '.oreum-record h1', '.result b', '.result .result-visual p', '.steps-heading p', '.privacy']) {
       const lines = await page.locator(selector).evaluate(element => {
         const node = element.firstChild
         if (!node) return []
-        const grouped = new Map<number, number>()
+        const grouped = new Map<number, { width: number, text: string }>()
         for (let index = 0; index < node.textContent!.length; index += 1) {
           const range = document.createRange()
           range.setStart(node, index)
           range.setEnd(node, index + 1)
           const rect = range.getBoundingClientRect()
           const top = Math.round(rect.top)
-          grouped.set(top, (grouped.get(top) ?? 0) + rect.width)
+          const line = grouped.get(top) ?? { width: 0, text: '' }
+          line.width += rect.width
+          line.text += node.textContent![index]
+          grouped.set(top, line)
         }
         return [...grouped.values()]
       })
       expect(lines.length).toBeGreaterThan(0)
-      expect(lines.at(-1) ?? 0).toBeGreaterThanOrEqual(30)
+      const lastLine = lines.at(-1)!
+      expect(lastLine.width, `${selector} final line: ${lastLine.text}`).toBeGreaterThanOrEqual(30)
+      expect(lastLine.text.replace(/[^가-힣A-Za-z0-9]/g, '').length, `${selector} final line: ${lastLine.text}`).toBeGreaterThanOrEqual(4)
     }
   })
 }
 
-test('keeps normal text contrast above WCAG AA after rgba background composition', async ({ page }) => {
+test('adds the bottom safe area to mobile navigation and matching hero clearance', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await stubReadyApp(page)
+  await page.goto('/')
+  await page.evaluate(() => document.documentElement.style.setProperty('--safe-area-bottom', '24px'))
+
+  const sizes = await page.evaluate(() => {
+    const nav = getComputedStyle(document.querySelector('nav')!)
+    const hero = getComputedStyle(document.querySelector('.hero-frame')!)
+    return { navHeight: nav.height, navPaddingBottom: nav.paddingBottom, heroPaddingBottom: hero.paddingBottom }
+  })
+  expect(sizes).toEqual({ navHeight: '102px', navPaddingBottom: '34px', heroPaddingBottom: '121px' })
+})
+
+test('keeps selected solid-surface text combinations above WCAG AA after rgba composition', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await stubReadyApp(page)
   await page.goto('/')

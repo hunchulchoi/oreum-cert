@@ -1,12 +1,51 @@
-@media (min-width: 600px) {
-  .primary-action { margin-top: 76px; }
+:root {
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.oreum-record h1 {
+  overflow-wrap: normal;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
+@media (min-width: 900px) {
+  .verification-flow {
+    display: grid;
+    grid-template-columns: 235px minmax(0, 1fr);
+    grid-template-areas:
+      "summary status"
+      "summary action"
+      "dial dial";
+    gap: 16px 24px;
+    margin-bottom: 24px;
+  }
+
+  .verification-flow .oreum-record {
+    position: relative;
+    grid-area: summary;
+    inset: auto;
+    width: auto;
+    min-height: 495px;
+  }
+
+  .verification-flow .result { grid-area: status; }
+  .verification-flow .primary-action { grid-area: action; margin: 0; }
+  .verification-flow .dial {
+    position: relative;
+    grid-area: dial;
+    inset: auto;
+    width: min(100%, 570px);
+    height: auto;
+    aspect-ratio: 1;
+    margin-inline: auto;
+  }
 }
 
 @media (max-width: 899px) {
-  .terrain {
+  .verification-flow {
     display: grid;
-    height: auto;
     gap: 18px;
+    margin-bottom: 18px;
   }
 
   .oreum-record {
@@ -17,10 +56,7 @@
     min-height: 0;
   }
 
-  .oreum-record h1,
-  .mountain small {
-    overflow-wrap: anywhere;
-  }
+  .mountain small { overflow-wrap: anywhere; }
 
   .dial {
     position: relative;
@@ -74,9 +110,7 @@
     font-size: 30px;
   }
 
-  .primary-action {
-    margin-top: 24px;
-  }
+  .primary-action { margin: 0; }
 }
 
 .oreum-state {
@@ -222,29 +256,26 @@
 
 @media (max-width: 599px) {
   .hero-frame {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
+    padding-bottom: calc(97px + var(--safe-area-bottom));
   }
 
-  .terrain { display: contents; }
-  .header { order: 0; height: 184px; }
-  .auth-notice { order: 1; margin: 0; }
-  .oreum-record { order: 2; }
-  .result { order: 3; min-height: 84px; }
-  .primary-action { order: 4; min-height: 56px; margin: 0; padding: 16px 12px; font-size: 20px; }
-  .dial { order: 5; width: min(78vw, 292px); }
-  .map-section { order: 6; margin: 0; }
-  .steps { order: 7; padding: 8px 0 16px; }
-  .receipt { order: 8; margin: 0; }
-  .privacy { order: 9; margin: 0 4px; color: #bec3c4; font-size: 12px; line-height: 1.6; }
-  .navigation-status { order: 10; margin: 0 4px; font-size: 12px; }
+  .header { height: 184px; }
+  .auth-notice { margin: 0 0 16px; }
+  .result { min-height: 84px; }
+  .primary-action { min-height: 56px; margin: 0; padding: 16px 12px; font-size: 20px; }
+  .dial { width: min(78vw, 292px); }
+  .map-section { margin: 0 0 16px; }
+  .steps { padding: 8px 0 16px; }
+  .receipt { margin: 0 0 16px; }
+  .privacy { margin: 0 4px; color: #bec3c4; font-size: 12px; line-height: 1.6; }
+  .navigation-status { margin: 0 4px; font-size: 12px; }
+  nav { height: calc(78px + var(--safe-area-bottom)); padding-bottom: calc(10px + var(--safe-area-bottom)); }
 
   .oreum-record small { font-size: 12px; }
   .oreum-record p { font-size: 13px; }
   .oreum-record dd { font-size: 12px; }
   .position-chip { min-height: 44px; font-size: 12px; }
-  .result b { font-size: 16px; text-wrap: balance; word-break: keep-all; }
+  .result b { font-size: 15px; text-wrap: pretty; word-break: keep-all; }
   .result p { font-size: 12px; line-height: 1.5; text-wrap: pretty; word-break: keep-all; }
   .kakao-map { height: 176px; }
   .steps-heading { display: grid; gap: 4px; }
