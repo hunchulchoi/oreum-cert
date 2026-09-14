@@ -32,6 +32,7 @@ function loadKakaoMaps(javascriptKey: string) {
     script.onerror = () => reject(new Error('Kakao Maps unavailable'))
     document.head.append(script)
   })
+  kakaoScript.catch(() => { kakaoScript = null })
   return kakaoScript
 }
 
@@ -118,6 +119,12 @@ const App = {
       } catch {
         mapStatus.value = '지도를 불러오지 못했습니다. 인증은 GPS로 계속 진행할 수 있어요.'
       }
+    }
+
+    async function retryMap() {
+      mapStatus.value = ''
+      mapReady.value = false
+      await loadSelectedOreumMap()
     }
 
     async function logout() {
@@ -296,7 +303,7 @@ const App = {
       }
     }
 
-    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, submitted, selectPhotos, submitPhotos, integrations, profile, mapElement, mapLocation, mapStatus, mapReady, logout }
+    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, submitted, selectPhotos, submitPhotos, integrations, profile, mapElement, mapLocation, mapStatus, mapReady, retryMap, logout }
   },
   template: `
     <main class="app">
@@ -347,9 +354,11 @@ const App = {
           <button class="position-chip" @click="openLocationPermissionPreflight" :disabled="busy || measured || !oreum">⌾ 내 위치</button>
         </section>
         <section v-if="integrations?.kakao.maps.enabled" class="map-section" aria-labelledby="map-title">
-          <div class="map-heading"><div><h2 id="map-title">오름 인증 지점</h2><p>{{ mapLocation ? mapLocation.label + ' · 인증 반경 ' + mapLocation.radiusMeters + 'm' : '카카오맵에서 인증 지점을 확인하세요.' }}</p></div><span>GPS 판정은 서버에서 진행</span></div>
+          <div class="map-heading"><div><h2 id="map-title">오름 인증 지점</h2><p>{{ mapLocation ? mapLocation.label + ' · 인증 반경 ' + mapLocation.radiusMeters + 'm' : '카카오맵에서 인증 지점을 확인하세요.' }}</p></div><span>지도가 열리지 않아도 위치 인증은 계속할 수 있어요</span></div>
           <div ref="mapElement" class="kakao-map" :data-map-ready="mapReady || undefined" role="img" :aria-label="(oreum?.name || '오름') + ' 인증 지점 지도'"></div>
           <p v-if="mapStatus" class="map-status" role="status">{{ mapStatus }}</p>
+          <p v-else-if="mapLocation && !mapReady" class="map-status" role="status">지도를 불러오는 중…</p>
+          <button v-if="mapStatus" type="button" class="map-retry" @click="retryMap">지도 다시 불러오기</button>
         </section>
         <section class="result" aria-live="polite"><span class="info">i</span><div><b>{{ measured ? '위치 판정 결과' : '위치 인증을 시작해 주세요.' }}</b><p>{{ status }}</p></div><strong>{{ resultBadge }}<small v-if="!measured">아직 측정 전</small></strong></section>
         <section class="steps"><div class="steps-heading"><h2>인증 진행 상황</h2><p>오름 인증은 이렇게 진행돼요.</p></div><div class="step-line"><i></i><i></i></div><article :class="{ active: measured }" :aria-current="measured ? undefined : 'step'"><b>1</b><span class="step-icon">⌾</span><strong>GPS 위치 확인</strong><em>{{ stepOneState }}</em></article><article :class="{ active: measured }" :aria-current="measured ? 'step' : undefined"><b>2</b><span class="step-icon">▣</span><strong>현장 사진 촬영</strong><em>{{ measured ? '사진을 첨부해요' : '곧 진행돼요' }}</em></article><article><b>3</b><span class="step-icon">▤</span><strong>간단한 한 줄 리뷰</strong><em>곧 진행돼요</em></article></section>
