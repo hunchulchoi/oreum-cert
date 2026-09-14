@@ -300,7 +300,11 @@ const App = {
         oreumLoadState.value = 'ready'
         try { sessionStorage.setItem(SELECTED_OREUM_MARKER, loadedOreum.id) } catch { /* Storage can be unavailable in private contexts. */ }
         if (loadRelatedData) {
-          if (profile.value) await restoreMemberVerifications()
+          if (profile.value) {
+            const historyLoaded = await restoreMemberVerifications()
+            if (historyLoaded) resumeAfterAuthentication()
+            else if (readAuthResume()) status.value = '이전 인증 진행 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.'
+          }
           await loadSelectedOreumMap()
         }
       } catch (error) {
@@ -823,7 +827,7 @@ const App = {
           </div>
         </header>
         <section v-if="authNotice" class="auth-notice" role="status"><p>{{ authNotice }}</p><a v-if="!profile && integrations?.kakao.oauthEnabled" href="/api/v1/auth/kakao">카카오 로그인 다시 시작</a></section>
-        <section v-if="oreumLoadState === 'loading'" class="oreum-state" role="status" aria-live="polite" aria-label="오름 정보를 불러오는 중">
+        <section v-if="oreumLoadState === 'loading'" class="oreum-state" role="status" aria-live="polite" aria-busy="true" aria-label="오름 정보를 불러오는 중">
           <div class="oreum-state__skeleton" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
           <p>오름 정보를 불러오는 중…</p>
         </section>

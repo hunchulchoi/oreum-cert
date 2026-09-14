@@ -31,7 +31,9 @@ test('shows a truthful loading state until the oreum API responds', async ({ pag
 
   await page.goto('/')
 
-  await expect(page.getByRole('status').filter({ hasText: '오름 정보를 불러오는 중' })).toBeVisible()
+  const loadingState = page.getByRole('status').filter({ hasText: '오름 정보를 불러오는 중' })
+  await expect(loadingState).toBeVisible()
+  await expect(loadingState).toHaveAttribute('aria-busy', 'true')
   await expect(page.locator('.oreum-state__skeleton')).toBeVisible()
   await expectNoExampleOreum(page)
 
@@ -180,4 +182,34 @@ test('prevents duplicate retry requests and exposes a touch-sized retry control'
   })
   await expect(page.getByRole('heading', { name: OREUM.name })).toBeVisible()
   expect(requests).toBe(2)
+})
+
+test('resumes authenticated progress after an oreum retry succeeds', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('oreum.auth-resume', JSON.stringify({ step: 'LOCATION' }))
+  })
+  await page.route('**/api/v1/public/integrations', route => route.fulfill({
+    json: { kakao: { oauthEnabled: true, maps: { enabled: false, javascriptKey: null } } },
+  }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({
+    json: { userRef: 'member-1', displayName: '오름이' },
+  }))
+  let historyRequests = 0
+  await page.route('**/api/v1/me/verifications', route => {
+    historyRequests += 1
+    return route.fulfill({ json: [] })
+  })
+  let oreumRequests = 0
+  await page.route('**/api/v1/oreums?size=1', route => {
+    oreumRequests += 1
+    return oreumRequests === 1
+      ? route.fulfill({ status: 500 })
+      : route.fulfill({ json: { items: [OREUM] } })
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: '오름 다시 불러오기' }).click()
+
+  await expect(page.getByText('로그인이 복구되었습니다. 위치를 다시 확인해 주세요.')).toBeVisible()
+  expect(historyRequests).toBe(1)
 })
