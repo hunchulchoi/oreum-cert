@@ -75,6 +75,8 @@ test('reports every invalid file and keeps valid files from the same selection',
   await expect(page.getByText('JPEG, PNG, WebP 형식만 선택할 수 있습니다.')).toBeVisible()
   await expect(page.getByText('empty.webp')).toBeVisible()
   await expect(page.getByText('빈 파일은 선택할 수 없습니다.')).toBeVisible()
+  await expect(page.locator('.photo-errors')).toHaveAttribute('role', 'alert')
+  await expect(page.locator('.photo-errors')).toHaveAttribute('aria-live', 'assertive')
   await expect(page.locator('.photo-preview')).toHaveCount(1)
 })
 
@@ -208,6 +210,51 @@ test('locks editing after an uncertain upload and retries the same ordered batch
     expect(payload).toContain('name="coverIndex"\r\n\r\n1')
   }
   expect(await page.evaluate(() => (window as any).__photoUrls.revoked)).toEqual(['blob:oreum-1', 'blob:oreum-2'])
+})
+
+test('allows replacing a server-rejected photo and reuses its verification id', async ({ page }) => {
+  await reachPhotoStep(page)
+  await page.locator('#photos').setInputFiles(file('spoofed.jpg'))
+  let creations = 0
+  let uploads = 0
+  const payloads: string[] = []
+  await page.route('**/api/v1/oreums/oreum-1/verifications', route => {
+    creations += 1
+    return route.fulfill({ json: { verificationId: 'verification-1' } })
+  })
+  await page.route('**/api/v1/verifications/verification-1/photos', route => {
+    uploads += 1
+    payloads.push(route.request().postDataBuffer()?.toString('latin1') ?? '')
+    return uploads === 1 ? route.fulfill({ status: 400 }) : route.fulfill({ json: { uploaded: 1 } })
+  })
+
+  await page.getByRole('button', { name: '사진 제출하기' }).click()
+
+  await expect(page.getByText('서버가 사진 형식 또는 내용을 확인하지 못했습니다. 거절된 사진을 교체한 뒤 다시 제출해 주세요.')).toBeVisible()
+  await expect(page.locator('#photos')).toBeEnabled()
+  await expect(page.getByRole('radio', { name: 'spoofed.jpg 대표 사진' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'spoofed.jpg 삭제' })).toBeEnabled()
+  await page.locator('#photos').setInputFiles(file('valid.png', 'image/png'))
+  await page.getByRole('button', { name: '사진 제출하기' }).click()
+
+  await expect(page.getByTestId('receipt-id')).toHaveText('verification-1')
+  expect(creations).toBe(1)
+  expect(uploads).toBe(2)
+  expect(payloads[0]).toContain('filename="spoofed.jpg"')
+  expect(payloads[1]).toContain('filename="valid.png"')
+})
+
+test('locks the batch when the upload network result is unknown', async ({ page }) => {
+  await reachPhotoStep(page)
+  await page.locator('#photos').setInputFiles(file('proof.jpg'))
+  await page.route('**/api/v1/oreums/oreum-1/verifications', route => route.fulfill({ json: { verificationId: 'verification-1' } }))
+  await page.route('**/api/v1/verifications/verification-1/photos', route => route.abort('failed'))
+
+  await page.getByRole('button', { name: '사진 제출하기' }).click()
+
+  await expect(page.getByText('전송 결과가 확실하지 않아 사진 편집을 잠갔습니다. 같은 사진으로 다시 제출해 주세요.')).toBeVisible()
+  await expect(page.locator('#photos')).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'proof.jpg 삭제' })).toBeDisabled()
 })
 
 test('revokes previews when photo submission expires the session', async ({ page }) => {

@@ -752,6 +752,7 @@ const App = {
       }
       uploadBusy.value = true
       const generation = sessionGeneration
+      let lockBatchOnFailure = false
       uploadStatus.value = '비공개 보관용 사진을 준비하는 중입니다.'
       try {
         if (!verificationId.value) {
@@ -777,7 +778,9 @@ const App = {
         const form = new FormData()
         orderedPhotos.forEach(photo => form.append('files', photo.file))
         form.append('coverIndex', '1')
+        lockBatchOnFailure = true
         const uploaded = await fetch(`/api/v1/verifications/${verificationId.value}/photos`, { method: 'POST', body: form })
+        lockBatchOnFailure = uploaded.status >= 500
         if (!uploaded.ok) {
           const problem = await uploaded.json().catch(() => null) as { code?: string } | null
           if (uploaded.status === 401) throw new Error('session expired')
@@ -787,6 +790,7 @@ const App = {
             throw new Error('verification missing')
           }
           if (uploaded.status === 409) throw new Error('photo batch conflict')
+          if (uploaded.status >= 400 && uploaded.status < 500) throw new Error('photo validation failed')
           throw new Error('photo upload failed')
         }
         if (generation !== sessionGeneration || !verificationId.value) return
@@ -809,13 +813,15 @@ const App = {
           uploadStatus.value = '로그인 세션이 만료되었습니다. 다시 로그인한 뒤 제출해 주세요.'
           return
         }
-        uploadRetryLocked.value = verificationId.value !== null
+        uploadRetryLocked.value = verificationId.value !== null && lockBatchOnFailure
         uploadStatus.value = message === 'member suspended'
           ? '현재 계정은 인증과 사진 제출을 할 수 없습니다. 계정 상태를 확인해 주세요.'
           : message === 'verification missing'
             ? '인증 기록을 찾을 수 없습니다. 다시 제출해 주세요.'
             : message === 'photo batch conflict'
               ? '이미 다른 사진이 등록된 인증이 있습니다. 검토가 끝난 뒤 다시 시도해 주세요.'
+              : message === 'photo validation failed'
+                ? '서버가 사진 형식 또는 내용을 확인하지 못했습니다. 거절된 사진을 교체한 뒤 다시 제출해 주세요.'
               : message === 'verification creation failed'
                 ? '인증 접수를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.'
                 : '사진을 제출하지 못했습니다. 같은 사진으로 다시 시도해 주세요.'
@@ -984,7 +990,7 @@ const App = {
           <div class="photo-picker"><label for="photos"><strong>앨범에서 선택</strong><small>유효한 새 선택으로 현재 목록을 교체합니다.</small></label><input id="photos" ref="photoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple :disabled="photoEditingLocked" @change="selectPhotos($event, 'replace')"></div>
         </div>
         <p class="photo-submit__status" aria-live="polite">{{ uploadStatus || '사진을 확인한 뒤 대표 사진을 선택해 주세요. EXIF 위치 정보는 제거해 비공개 보관합니다.' }}</p>
-        <section v-if="photoRejections.length" class="photo-errors" aria-labelledby="photo-errors-title"><h3 id="photo-errors-title">선택하지 못한 파일</h3><ul><li v-for="rejection in photoRejections" :key="rejection.id"><strong>{{ rejection.name }}</strong><span>{{ rejection.reason }}</span></li></ul></section>
+        <section v-if="photoRejections.length" class="photo-errors" role="alert" aria-live="assertive" aria-labelledby="photo-errors-title"><h3 id="photo-errors-title">선택하지 못한 파일</h3><ul><li v-for="rejection in photoRejections" :key="rejection.id"><strong>{{ rejection.name }}</strong><span>{{ rejection.reason }}</span></li></ul></section>
         <div v-if="photos.length" class="photo-previews" aria-label="선택한 사진">
           <article v-for="photo in photos" :key="photo.id" class="photo-preview" :class="{ 'photo-preview--cover': coverPhotoId === photo.id }">
             <img :src="photo.previewUrl" :alt="photo.file.name + ' 미리보기'">
