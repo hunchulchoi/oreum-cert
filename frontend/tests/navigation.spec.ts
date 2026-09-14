@@ -29,13 +29,13 @@ test('shows only functional navigation and explains an unavailable record', asyn
   await expect(navigation.getByText('더보기')).toHaveCount(0)
   await expect(navigation.getByRole('button', { name: '오름 인증' })).toHaveAttribute('aria-current', 'page')
 
-  await navigation.getByRole('button', { name: '기록하기' }).click()
+  await navigation.getByRole('button', { name: '인증 기록' }).click()
   await expect(page).toHaveURL(/#record$/)
   await expect(page).toHaveTitle('인증 기록 | OREUM CERT')
   await expect(page.getByText('아직 확인할 인증 기록이 없습니다. 오름 인증을 완료하면 이곳에서 확인할 수 있어요.')).toBeVisible()
-  await expect(navigation.getByRole('button', { name: '기록하기' })).toHaveAttribute('aria-current', 'page')
+  await expect(navigation.getByRole('button', { name: '인증 기록' })).toHaveAttribute('aria-current', 'page')
 
-  await navigation.getByRole('button', { name: '기록하기' }).click()
+  await navigation.getByRole('button', { name: '인증 기록' }).click()
   await page.goBack()
   await expect(page).toHaveURL(/#certification$/)
   await expect(page).toHaveTitle('오름 인증 | OREUM CERT')
@@ -46,7 +46,7 @@ test('shows only functional navigation and explains an unavailable record', asyn
 test('opens a record route and closes it with browser back', async ({ page }) => {
   await stubApp(page, [RECORD])
   await page.goto('/#certification')
-  const recordButton = page.getByRole('button', { name: '기록하기' })
+  const recordButton = page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('button', { name: '인증 기록', exact: true })
   await recordButton.click()
 
   await expect(page).toHaveURL(/#record$/)
@@ -69,7 +69,7 @@ test('supports direct record URLs and refresh', async ({ page }) => {
   await page.goto('/#record')
   await expect(page).toHaveTitle('인증 기록 | OREUM CERT')
   await expect(page.getByRole('dialog', { name: '내 인증 기록' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '기록하기' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('button', { name: '인증 기록', exact: true })).toHaveAttribute('aria-current', 'page')
 
   await page.reload()
   await expect(page).toHaveURL(/#record$/)

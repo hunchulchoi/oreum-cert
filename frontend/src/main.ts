@@ -197,7 +197,15 @@ const App = {
     const dialRadius = computed(() => radiusMeters.value === null ? '—' : radiusMeters.value + 'm')
     const dialLabel = computed(() => radiusMeters.value === null ? 'GPS 인증 반경 확인 중' : `GPS 인증 반경 ${radiusMeters.value}m`)
     const resultBadge = computed(() => !measured.value ? '—' : verdict.value === 'QUALIFIED' ? '완료' : '검토 필요')
+    const resultAnnouncement = computed(() => {
+      if (!measured.value) return `위치 인증 측정 전. ${status.value}`
+      const distance = distanceBucket.value === null ? '' : ` 거리 약 ${distanceBucket.value}미터.`
+      return verdict.value === 'QUALIFIED'
+        ? `위치 인증 적합.${distance}`
+        : `위치 인증 검토 필요.${distance} 현장 사진을 첨부해 주세요.`
+    })
     const stepOneState = computed(() => !measured.value ? '진행 전' : verdict.value === 'QUALIFIED' ? '확인 완료' : '검토 필요')
+    const stepTwoState = computed(() => submitted.value ? '접수 완료' : measured.value ? '사진을 첨부해요' : '곧 진행돼요')
     const ctaLabel = computed(() => busy.value ? 'GPS 위치 측정 중…' : permissionCheckBusy.value ? '위치 권한 확인 중…' : measured.value ? '현장 사진 선택하기' : 'GPS 위치 확인 시작')
     const canStartCertification = computed(() => Boolean(profile.value)
       || (profileResolved.value && integrationsResolved.value && integrations.value?.kakao.oauthEnabled === false))
@@ -940,7 +948,7 @@ const App = {
       await syncNavigationFromUrl()
     }
 
-    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, cameraInput, photoSection, photoHeading, primaryActionButton, receiptHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, canStartCertification, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, integrationsResolved, profile, profileResolved, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, receiptRefreshBusy, retryReceiptStatus, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, recordAction, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton }
+    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, cameraInput, photoSection, photoHeading, primaryActionButton, receiptHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, resultAnnouncement, stepOneState, stepTwoState, ctaLabel, canStartCertification, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, integrationsResolved, profile, profileResolved, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, receiptRefreshBusy, retryReceiptStatus, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, recordAction, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton }
   },
   template: `
     <main class="app">
@@ -1009,8 +1017,8 @@ const App = {
           <p class="map-status" role="status">{{ mapStatus || (mapLoading ? '지도를 불러오는 중…' : '') }}</p>
           <button v-if="mapStatus || mapLoading" type="button" class="map-retry" @click="retryMap">{{ mapLoading ? '지도 불러오는 중…' : '지도 다시 불러오기' }}</button>
         </section>
-        <section class="result" aria-live="polite"><span class="info">i</span><div><b>{{ measured ? '위치 판정 결과' : '위치 인증을 시작해 주세요.' }}</b><p>{{ status }}</p></div><strong>{{ resultBadge }}<small v-if="!measured">아직 측정 전</small></strong></section>
-        <section class="steps steps--two"><div class="steps-heading"><h2>인증 진행 상황</h2><p>GPS 확인 후 현장 사진을 제출하면 접수가 완료돼요.</p></div><div class="step-line"><i></i></div><article :class="{ active: measured }" :aria-current="measured ? undefined : 'step'"><b>1</b><span class="step-icon">⌾</span><strong>GPS 위치 확인</strong><em>{{ stepOneState }}</em></article><article :class="{ active: measured }" :aria-current="measured && !submitted ? 'step' : undefined"><b>2</b><span class="step-icon">▣</span><strong>현장 사진 제출</strong><em>{{ submitted ? '접수 완료' : measured ? '사진을 첨부해요' : '곧 진행돼요' }}</em></article></section>
+        <section class="result"><span class="info" aria-hidden="true">i</span><div class="result-visual" aria-hidden="true"><b>{{ measured ? '위치 판정 결과' : '위치 인증을 시작해 주세요.' }}</b><p>{{ status }}</p></div><strong class="result-visual" aria-hidden="true">{{ resultBadge }}<small v-if="!measured">아직 측정 전</small></strong><p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ resultAnnouncement }}</p></section>
+        <section class="steps steps--two" aria-labelledby="progress-title"><div class="steps-heading"><h2 id="progress-title">인증 진행 상황</h2><p>GPS 확인 후 현장 사진을 제출하면 접수가 완료돼요.</p></div><div class="step-line" aria-hidden="true"><i></i></div><ol class="step-items" aria-labelledby="progress-title"><li :aria-current="!measured ? 'step' : undefined"><article :class="{ active: measured }"><b class="step-number" aria-hidden="true">1</b><span class="step-icon" aria-hidden="true">⌾</span><strong>GPS 위치 확인</strong><em>{{ stepOneState }}</em></article></li><li :aria-current="measured && !submitted ? 'step' : undefined"><article :class="{ active: measured }"><b class="step-number" aria-hidden="true">2</b><span class="step-icon" aria-hidden="true">▣</span><strong>현장 사진 제출</strong><em>{{ stepTwoState }}</em></article></li></ol></section>
         <section v-if="receiptVisible" class="receipt" aria-labelledby="receipt-title">
           <div class="receipt-heading"><h2 id="receipt-title" ref="receiptHeading" tabindex="-1">인증 접수</h2><p>최종 승인·반려 여부는 서버 검토 상태로 표시됩니다.</p></div>
           <dl>
@@ -1026,7 +1034,7 @@ const App = {
         <p class="privacy">▣ 이용자의 위치와 촬영한 사진은 오름 인증 목적으로만 사용되며, 안전하게 보호됩니다.</p>
         </template>
         <p v-if="navigationStatus" class="navigation-status" role="status">{{ navigationStatus }}</p>
-        <nav aria-label="주요 메뉴"><button ref="certificationNavigationButton" type="button" class="nav-item" :class="{ active: navigationSection === 'certification' }" :aria-current="navigationSection === 'certification' ? 'page' : undefined" @click="openCertificationView">⌂<span>오름 인증</span></button><button type="button" class="nav-item" :class="{ active: navigationSection === 'record' }" :aria-current="navigationSection === 'record' ? 'page' : undefined" @click="openRecordView">⌑<span>기록하기</span></button></nav>
+        <nav aria-label="주요 메뉴"><button ref="certificationNavigationButton" type="button" class="nav-item" :class="{ active: navigationSection === 'certification' }" :aria-current="navigationSection === 'certification' ? 'page' : undefined" @click="openCertificationView"><span class="nav-icon" aria-hidden="true">⌂</span><span>오름 인증</span></button><button type="button" class="nav-item" :class="{ active: navigationSection === 'record' }" :aria-current="navigationSection === 'record' ? 'page' : undefined" @click="openRecordView"><span class="nav-icon" aria-hidden="true">⌑</span><span>인증 기록</span></button></nav>
       </section>
       <section v-if="canStartCertification && measured && !submitted" ref="photoSection" class="photo-submit" aria-labelledby="photo-title">
         <div class="photo-submit__heading"><h2 id="photo-title" ref="photoHeading" tabindex="-1">현장 사진 추가</h2><small>JPEG · PNG · WebP / 장당 10MB · 최대 10장</small></div>

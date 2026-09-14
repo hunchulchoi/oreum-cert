@@ -65,7 +65,7 @@ test('a failed location attempt keeps the unmeasured state', async ({ page }) =>
   await page.goto('/')
   await requestLocationPermission(page)
 
-  await expect(page.getByText('위치 인증 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeVisible()
+  await expect(page.getByText('위치 인증 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.', { exact: true })).toBeVisible()
   await expect(page.locator('.dial .target b')).toHaveText('—')
   await expect(page.locator('.result strong')).toContainText('—')
   await expect(page.locator('.steps article').first().locator('em')).toHaveText('진행 전')

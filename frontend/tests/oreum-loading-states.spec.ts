@@ -210,7 +210,7 @@ test('resumes authenticated progress after an oreum retry succeeds', async ({ pa
   await page.goto('/')
   await page.getByRole('button', { name: '오름 다시 불러오기' }).click()
 
-  await expect(page.getByText('로그인이 복구되었습니다. 위치를 다시 확인해 주세요.')).toBeVisible()
+  await expect(page.getByText('로그인이 복구되었습니다. 위치를 다시 확인해 주세요.', { exact: true })).toBeVisible()
   expect(historyRequests).toBe(1)
 })
 
@@ -227,7 +227,7 @@ test('keeps the session-expired status when initial history returns 401', async 
 
   await page.goto('/')
 
-  await expect(page.getByText('로그인이 필요합니다. 카카오 로그인 후 위치 인증을 다시 진행해 주세요.')).toBeVisible()
+  await expect(page.getByText('로그인이 필요합니다. 카카오 로그인 후 위치 인증을 다시 진행해 주세요.', { exact: true })).toBeVisible()
   await expect(page.getByText('이전 인증 진행 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.')).toHaveCount(0)
 })
 
@@ -249,7 +249,7 @@ test('keeps the session-expired status when retry history returns 401', async ({
   await page.goto('/')
   await page.getByRole('button', { name: '오름 다시 불러오기' }).click()
 
-  await expect(page.getByText('로그인이 필요합니다. 카카오 로그인 후 위치 인증을 다시 진행해 주세요.')).toBeVisible()
+  await expect(page.getByText('로그인이 필요합니다. 카카오 로그인 후 위치 인증을 다시 진행해 주세요.', { exact: true })).toBeVisible()
   await expect(page.getByText('이전 인증 진행 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.')).toHaveCount(0)
 })
 

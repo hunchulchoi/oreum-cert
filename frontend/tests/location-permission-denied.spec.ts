@@ -120,7 +120,7 @@ test('ignores a delayed permission result after successful logout', async ({ pag
   await page.evaluate(() => (window as Window & { __resolvePermissionQuery: () => void }).__resolvePermissionQuery())
 
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByText('중앙의 목표 지점으로 이동하면 인증할 수 있어요.')).toBeVisible()
+  await expect(page.getByText('중앙의 목표 지점으로 이동하면 인증할 수 있어요.', { exact: true })).toBeVisible()
 })
 
 test('deduplicates rapid permission checks and starts one GPS challenge', async ({ page }) => {
@@ -177,7 +177,7 @@ test('does not unlock photo submission when the location decision API fails', as
   await page.goto('/')
   await requestLocationPermission(page)
 
-  await expect(page.getByText('위치 인증 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeVisible()
+  await expect(page.getByText('위치 인증 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.', { exact: true })).toBeVisible()
   await expect(page.locator('#photos')).toBeHidden()
 })
 
@@ -193,7 +193,7 @@ test('explains a location challenge API failure without showing a permission mod
   await page.goto('/')
   await requestLocationPermission(page)
 
-  await expect(page.getByText('위치 인증을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeVisible()
+  await expect(page.getByText('위치 인증을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.', { exact: true })).toBeVisible()
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.locator('#photos')).toBeHidden()
 })
@@ -217,7 +217,7 @@ test('explains a geolocation timeout without showing a permission modal', async 
   await page.goto('/')
   await requestLocationPermission(page)
 
-  await expect(page.getByText('위치 측정 시간이 초과되었습니다. 신호가 좋은 곳에서 다시 시도해 주세요.')).toBeVisible()
+  await expect(page.getByText('위치 측정 시간이 초과되었습니다. 신호가 좋은 곳에서 다시 시도해 주세요.', { exact: true })).toBeVisible()
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.locator('#photos')).toBeHidden()
 })
@@ -247,7 +247,7 @@ test('keeps photo submission locked when the server says the location is out of 
   await page.goto('/')
   await requestLocationPermission(page)
 
-  await expect(page.getByText('인증 범위를 벗어났습니다. 인증 지점에 가까워진 뒤 다시 시도해 주세요.')).toBeVisible()
+  await expect(page.getByText('인증 범위를 벗어났습니다. 인증 지점에 가까워진 뒤 다시 시도해 주세요.', { exact: true })).toBeVisible()
   await expect(page.locator('#photos')).toBeHidden()
 })
 
@@ -338,7 +338,7 @@ test('allows a fresh location challenge retry after a decision response failure'
   const action = page.getByRole('button', { name: /GPS 위치 확인 시작/ })
   await action.click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
-  await expect(page.getByText('위치 인증 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.')).toBeVisible()
+  await expect(page.getByText('위치 인증 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.', { exact: true })).toBeVisible()
   await expect(action).toBeEnabled()
 
   await action.click()

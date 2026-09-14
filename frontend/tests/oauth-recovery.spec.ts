@@ -233,7 +233,7 @@ test('asks for a fresh location check after OAuth when verification creation exp
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('oreum.auth-resume') ?? '{}'))).toEqual({ step: 'PHOTO' })
 
   await page.goto('/?login=kakao')
-  await expect(page.getByText('로그인이 복구되었습니다. 위치를 다시 확인해 주세요.')).toBeVisible()
+  await expect(page.getByText('로그인이 복구되었습니다. 위치를 다시 확인해 주세요.', { exact: true })).toBeVisible()
   await expect(page.locator('#photos')).toBeHidden()
   await expect(page.getByRole('button', { name: 'GPS 위치 확인 시작' })).toBeFocused()
   expect(await page.evaluate(() => sessionStorage.getItem('oreum.auth-resume'))).toBeNull()
@@ -289,7 +289,7 @@ test('never falls back to an older verification when the resumed id is missing',
 
   await page.goto('/?login=kakao')
 
-  await expect(page.getByText('로그인이 복구되었습니다. 위치를 다시 확인해 주세요.')).toBeVisible()
+  await expect(page.getByText('로그인이 복구되었습니다. 위치를 다시 확인해 주세요.', { exact: true })).toBeVisible()
   await expect(page.locator('#photos')).toBeHidden()
   await expect(page.getByTestId('receipt-id')).toHaveCount(0)
 })
@@ -303,7 +303,7 @@ test('retains the resume marker when verification history is temporarily unavail
 
   await page.goto('/?login=kakao')
 
-  await expect(page.getByText('이전 인증 진행 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.')).toBeVisible()
+  await expect(page.getByText('이전 인증 진행 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('oreum.auth-resume') ?? '{}'))).toEqual({ step: 'PHOTO', verificationId: 'verification-1' })
 })
 
