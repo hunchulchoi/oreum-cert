@@ -18,7 +18,7 @@ curl --fail --show-error https://oreum.devfor.link/
 docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' oreum-cert-app-1
 ```
 
-`running healthy`가 아니면 app의 최근 로그와 공통 PostgreSQL 연결 상태를 확인합니다. `DB_HOST=host.docker.internal`은 Compose 컨테이너에서 호스트의 공통 PostgreSQL에 연결하기 위한 값입니다. 공통 MinIO는 `S3_ENDPOINT`로 별도 운영되므로 해당 저장소의 상태도 확인합니다. 원본 좌표·데모 사진·환경변수 값은 로그나 장애 보고서에 복사하지 않습니다.
+`running healthy`가 아니면 app의 최근 로그와 공통 PostgreSQL 연결 상태를 확인합니다. 앱은 외부 `postgres_default`, `minio_default` Docker 네트워크에 직접 연결됩니다. `DB_HOST=postgres`와 `S3_ENDPOINT=http://minio:9000`은 각 공통 컨테이너의 네트워크 별칭이고, `S3_PUBLIC_URL`은 사용자가 접근하는 HTTPS 주소입니다. 원본 좌표·데모 사진·환경변수 값은 로그나 장애 보고서에 복사하지 않습니다.
 
 ## 백업
 

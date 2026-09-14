@@ -23,8 +23,6 @@ services:
       KAKAO_JS_KEY: ${KAKAO_JS_KEY}
       KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET}
       KAKAO_REDIRECT_URI: ${KAKAO_REDIRECT_URI}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health/readiness"]
       interval: 10s
@@ -45,6 +43,8 @@ services:
         aliases:
           - oreum-cert-backend
       traefik: {}
+      postgres: {}
+      minio: {}
 
   web:
     build:
@@ -71,3 +71,7 @@ networks:
   traefik:
     external: true
     name: ${TRAEFIK_NETWORK:-traefik_default}
+  postgres:
+    external: true
+    name: ${POSTGRES_NETWORK:-postgres_default}
+  minio:
