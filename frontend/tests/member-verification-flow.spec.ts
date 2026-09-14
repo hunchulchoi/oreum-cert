@@ -177,7 +177,7 @@ test('reuses the created verification id when photo upload is retried after fail
     buffer: Buffer.from('photo'),
   })
   await page.getByRole('button', { name: '사진 제출하기' }).click()
-  await expect(page.getByText('사진을 제출하지 못했습니다. 형식·용량을 확인한 뒤 다시 시도해 주세요.')).toBeVisible()
+  await expect(page.getByText('사진을 제출하지 못했습니다. 같은 사진으로 다시 시도해 주세요.')).toBeVisible()
 
   await page.getByRole('button', { name: '사진 제출하기' }).click()
   await expect(page.getByTestId('receipt-id')).toHaveText(VERIFICATION_ID)

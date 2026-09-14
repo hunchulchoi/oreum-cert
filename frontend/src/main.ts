@@ -31,6 +31,8 @@ const AUTH_RESUME_MARKER = 'oreum.auth-resume'
 type AuthResume = { step: 'LOCATION' | 'PHOTO'; verificationId?: string }
 type OreumLoadState = 'loading' | 'empty' | 'error' | 'ready'
 type OreumLoadErrorKind = 'server' | 'network' | 'invalid'
+type SelectedPhoto = { id: string; file: File; previewUrl: string }
+type PhotoRejection = { id: string; name: string; reason: string }
 
 class OreumLoadError extends Error {
   constructor(readonly kind: OreumLoadErrorKind) {
@@ -136,7 +138,10 @@ const App = {
     const busy = ref(false)
     const measured = ref(false)
     const challengeId = ref<string | null>(null)
-    const photos = ref<File[]>([])
+    const photos = ref<SelectedPhoto[]>([])
+    const photoRejections = ref<PhotoRejection[]>([])
+    const coverPhotoId = ref<string | null>(null)
+    const uploadRetryLocked = ref(false)
     const uploadBusy = ref(false)
     const uploadStatus = ref('')
     const verificationId = ref<string | null>(null)
@@ -175,6 +180,10 @@ const App = {
     const distanceBucket = ref<number | null>(null)
     const radiusMeters = computed(() => mapLocation.value?.radiusMeters ?? null)
     const photoInput = ref<HTMLInputElement | null>(null)
+    const cameraInput = ref<HTMLInputElement | null>(null)
+    const photoSection = ref<HTMLElement | null>(null)
+    const photoHeading = ref<HTMLElement | null>(null)
+    const photoEditingLocked = computed(() => uploadBusy.value || uploadRetryLocked.value)
     const dialDistance = computed(() => distanceBucket.value === null ? '—' : distanceBucket.value + 'm')
     const dialRadius = computed(() => radiusMeters.value === null ? '—' : radiusMeters.value + 'm')
     const dialLabel = computed(() => radiusMeters.value === null ? 'GPS 인증 반경 확인 중' : `GPS 인증 반경 ${radiusMeters.value}m`)
@@ -243,7 +252,10 @@ const App = {
       }
     })
 
-    onBeforeUnmount(() => window.removeEventListener('popstate', syncNavigationFromUrl))
+    onBeforeUnmount(() => {
+      window.removeEventListener('popstate', syncNavigationFromUrl)
+      clearPhotos()
+    })
 
     async function loadInitialOreum() {
       let selectedId = initialUrl.searchParams.get('oreum')
@@ -351,7 +363,7 @@ const App = {
       const resume = readAuthResume()
       if (!resume) return
       clearAuthResume()
-      photos.value = []
+      clearPhotos()
       if (resume.step === 'PHOTO' && activeVerification.value?.location && measured.value) {
         status.value = '로그인이 복구되었습니다. 현장 사진을 다시 선택해 제출해 주세요.'
         uploadStatus.value = '보안을 위해 이전에 선택한 사진은 보관하지 않았습니다. 사진을 다시 선택해 주세요.'
@@ -375,6 +387,7 @@ const App = {
           sessionStorage.setItem(AUTH_RESUME_MARKER, JSON.stringify(resume))
         }
       } catch { /* Resume guidance is best effort when storage is unavailable. */ }
+      clearPhotos()
       clearAuthenticatedSessionMarker()
       profile.value = null
       authNotice.value = '로그인 세션이 만료되었습니다. 선택한 오름에서 다시 로그인해 주세요.'
@@ -428,6 +441,7 @@ const App = {
       }
       submitted.value = hasSubmittedEvidence(record)
       if (submitted.value) {
+        clearPhotos()
         uploadStatus.value = `접수 번호 ${record.verificationId} · ${verificationStatusLabel(record.status)}`
         status.value = record.status === 'APPROVED'
           ? '이 오름 인증이 승인되었습니다.'
@@ -507,7 +521,7 @@ const App = {
         verdict.value = null
         distanceBucket.value = null
         challengeId.value = null
-        photos.value = []
+        clearPhotos()
         uploadStatus.value = ''
         busy.value = false
         uploadBusy.value = false
@@ -582,6 +596,9 @@ const App = {
         status.value = decision.verdict === 'QUALIFIED'
           ? `인증 기준을 충족했습니다 · 거리 약 ${decision.distanceBucketMeters}m`
           : '자동 인증 대신 검토가 필요합니다. 현장 사진을 첨부해 주세요.'
+        await nextTick()
+        photoSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        photoHeading.value?.focus({ preventScroll: true })
       } catch (error) {
         if (generation !== sessionGeneration) return
         const code = typeof error === 'object' && error !== null && 'code' in error
@@ -658,20 +675,79 @@ const App = {
       measure()
     }
 
-    function selectPhotos(event: Event) {
-      if (submitted.value || uploadBusy.value) return
-      photos.value = Array.from((event.target as HTMLInputElement).files ?? [])
-      uploadStatus.value = photos.value.length ? `${photos.value.length}장을 선택했습니다. 첫 번째 사진이 대표 사진입니다.` : ''
+    function revokePhoto(photo: SelectedPhoto) {
+      URL.revokeObjectURL(photo.previewUrl)
+    }
+
+    function clearPhotos() {
+      photos.value.forEach(revokePhoto)
+      photos.value = []
+      photoRejections.value = []
+      coverPhotoId.value = null
+      uploadRetryLocked.value = false
+      if (photoInput.value) photoInput.value.value = ''
+      if (cameraInput.value) cameraInput.value.value = ''
+    }
+
+    function photoRejection(file: File) {
+      if (file.size === 0) return '빈 파일은 선택할 수 없습니다.'
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return 'JPEG, PNG, WebP 형식만 선택할 수 있습니다.'
+      if (file.size > 10 * 1024 * 1024) return '파일당 10MB 이하만 선택할 수 있습니다.'
+      return null
+    }
+
+    function selectPhotos(event: Event, mode: 'replace' | 'append') {
+      const input = event.target as HTMLInputElement
+      if (submitted.value || photoEditingLocked.value) {
+        input.value = ''
+        return
+      }
+      const candidates = Array.from(input.files ?? [])
+      const availableSlots = mode === 'append' ? Math.max(0, 10 - photos.value.length) : 10
+      const accepted: File[] = []
+      const rejected: PhotoRejection[] = []
+      candidates.forEach(file => {
+        const reason = photoRejection(file)
+        if (reason) rejected.push({ id: crypto.randomUUID(), name: file.name, reason })
+        else if (accepted.length >= availableSlots) rejected.push({ id: crypto.randomUUID(), name: file.name, reason: '사진은 최대 10장까지 선택할 수 있습니다.' })
+        else accepted.push(file)
+      })
+      photoRejections.value = rejected
+      if (accepted.length) {
+        const selected = accepted.map(file => ({ id: crypto.randomUUID(), file, previewUrl: URL.createObjectURL(file) }))
+        if (mode === 'replace') {
+          photos.value.forEach(revokePhoto)
+          photos.value = selected
+          coverPhotoId.value = selected[0].id
+        } else {
+          photos.value.push(...selected)
+          coverPhotoId.value ??= selected[0].id
+        }
+      }
+      input.value = ''
+      uploadStatus.value = photos.value.length
+        ? `${photos.value.length}장의 사진을 선택했습니다.`
+        : rejected.length ? '선택할 수 있는 사진이 없습니다.' : ''
+    }
+
+    function removePhoto(id: string) {
+      if (photoEditingLocked.value) return
+      const index = photos.value.findIndex(photo => photo.id === id)
+      if (index < 0) return
+      const [removed] = photos.value.splice(index, 1)
+      revokePhoto(removed)
+      if (coverPhotoId.value === id) coverPhotoId.value = photos.value[0]?.id ?? null
+      uploadStatus.value = photos.value.length ? `${photos.value.length}장의 사진을 선택했습니다.` : '사진을 다시 선택해 주세요.'
+    }
+
+    function selectCover(id: string) {
+      if (!photoEditingLocked.value && photos.value.some(photo => photo.id === id)) coverPhotoId.value = id
     }
 
     async function submitPhotos() {
       if (uploadBusy.value || submitted.value) return
       if (!oreum.value || !photos.value.length) {
         uploadStatus.value = '대표 사진을 포함해 1~10장을 선택해 주세요.'
-        return
-      }
-      if (photos.value.length > 10) {
-        uploadStatus.value = '사진은 최대 10장까지 제출할 수 있습니다.'
         return
       }
       uploadBusy.value = true
@@ -694,8 +770,12 @@ const App = {
           if (generation !== sessionGeneration) return
           verificationId.value = verification.verificationId
         }
+        const orderedPhotos = [
+          ...photos.value.filter(photo => photo.id === coverPhotoId.value),
+          ...photos.value.filter(photo => photo.id !== coverPhotoId.value),
+        ]
         const form = new FormData()
-        photos.value.forEach(photo => form.append('files', photo))
+        orderedPhotos.forEach(photo => form.append('files', photo.file))
         form.append('coverIndex', '1')
         const uploaded = await fetch(`/api/v1/verifications/${verificationId.value}/photos`, { method: 'POST', body: form })
         if (!uploaded.ok) {
@@ -711,6 +791,7 @@ const App = {
         }
         if (generation !== sessionGeneration || !verificationId.value) return
         submitted.value = true
+        clearPhotos()
         const submittedVerificationId = verificationId.value
         const refreshed = await refreshActiveVerification(submittedVerificationId, generation)
         if (generation !== sessionGeneration) return
@@ -728,13 +809,16 @@ const App = {
           uploadStatus.value = '로그인 세션이 만료되었습니다. 다시 로그인한 뒤 제출해 주세요.'
           return
         }
+        uploadRetryLocked.value = verificationId.value !== null
         uploadStatus.value = message === 'member suspended'
           ? '현재 계정은 인증과 사진 제출을 할 수 없습니다. 계정 상태를 확인해 주세요.'
           : message === 'verification missing'
             ? '인증 기록을 찾을 수 없습니다. 다시 제출해 주세요.'
             : message === 'photo batch conflict'
               ? '이미 다른 사진이 등록된 인증이 있습니다. 검토가 끝난 뒤 다시 시도해 주세요.'
-              : '사진을 제출하지 못했습니다. 형식·용량을 확인한 뒤 다시 시도해 주세요.'
+              : message === 'verification creation failed'
+                ? '인증 접수를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.'
+                : '사진을 제출하지 못했습니다. 같은 사진으로 다시 시도해 주세요.'
       } finally {
         uploadBusy.value = false
       }
@@ -805,7 +889,7 @@ const App = {
       await syncNavigationFromUrl()
     }
 
-    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, verificationId, submitted, selectPhotos, submitPhotos, integrations, profile, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton }
+    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, cameraInput, photoSection, photoHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, profile, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton }
   },
   template: `
     <main class="app">
@@ -893,7 +977,24 @@ const App = {
         <p v-if="navigationStatus" class="navigation-status" role="status">{{ navigationStatus }}</p>
         <nav aria-label="주요 메뉴"><button ref="certificationNavigationButton" type="button" class="nav-item" :class="{ active: navigationSection === 'certification' }" :aria-current="navigationSection === 'certification' ? 'page' : undefined" @click="openCertificationView">⌂<span>오름 인증</span></button><button type="button" class="nav-item" :class="{ active: navigationSection === 'record' }" :aria-current="navigationSection === 'record' ? 'page' : undefined" @click="openRecordView">⌑<span>기록하기</span></button></nav>
       </section>
-      <section v-if="measured && !submitted" class="photo-submit"><label for="photos">현장 사진 <small>JPEG · PNG · WebP / 장당 10MB · 최대 10장</small></label><input id="photos" ref="photoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple :disabled="uploadBusy" @change="selectPhotos"><p aria-live="polite">{{ uploadStatus || '대표 사진은 첫 번째로 선택한 사진입니다. EXIF 위치 정보는 제거해 비공개 보관합니다.' }}</p><button @click="submitPhotos" :disabled="uploadBusy || !photos.length">{{ uploadBusy ? '사진 제출 중…' : '사진 제출하기' }}</button></section>
+      <section v-if="measured && !submitted" ref="photoSection" class="photo-submit" aria-labelledby="photo-title">
+        <div class="photo-submit__heading"><h2 id="photo-title" ref="photoHeading" tabindex="-1">현장 사진 추가</h2><small>JPEG · PNG · WebP / 장당 10MB · 최대 10장</small></div>
+        <div class="photo-pickers">
+          <div class="photo-picker"><label for="camera-photo"><strong>카메라로 촬영</strong><small>한 장씩 기존 선택에 추가합니다.</small></label><input id="camera-photo" ref="cameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" :disabled="photoEditingLocked" @change="selectPhotos($event, 'append')"></div>
+          <div class="photo-picker"><label for="photos"><strong>앨범에서 선택</strong><small>유효한 새 선택으로 현재 목록을 교체합니다.</small></label><input id="photos" ref="photoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple :disabled="photoEditingLocked" @change="selectPhotos($event, 'replace')"></div>
+        </div>
+        <p class="photo-submit__status" aria-live="polite">{{ uploadStatus || '사진을 확인한 뒤 대표 사진을 선택해 주세요. EXIF 위치 정보는 제거해 비공개 보관합니다.' }}</p>
+        <section v-if="photoRejections.length" class="photo-errors" aria-labelledby="photo-errors-title"><h3 id="photo-errors-title">선택하지 못한 파일</h3><ul><li v-for="rejection in photoRejections" :key="rejection.id"><strong>{{ rejection.name }}</strong><span>{{ rejection.reason }}</span></li></ul></section>
+        <div v-if="photos.length" class="photo-previews" aria-label="선택한 사진">
+          <article v-for="photo in photos" :key="photo.id" class="photo-preview" :class="{ 'photo-preview--cover': coverPhotoId === photo.id }">
+            <img :src="photo.previewUrl" :alt="photo.file.name + ' 미리보기'">
+            <div><strong :title="photo.file.name">{{ photo.file.name }}</strong><label><input type="radio" name="cover-photo" :checked="coverPhotoId === photo.id" :disabled="photoEditingLocked" :aria-label="photo.file.name + ' 대표 사진'" @change="selectCover(photo.id)">대표 사진</label></div>
+            <button type="button" :disabled="photoEditingLocked" :aria-label="photo.file.name + ' 삭제'" @click="removePhoto(photo.id)">삭제</button>
+          </article>
+        </div>
+        <p v-if="uploadRetryLocked" class="photo-submit__lock" role="status">전송 결과가 확실하지 않아 사진 편집을 잠갔습니다. 같은 사진으로 다시 제출해 주세요.</p>
+        <button class="photo-submit__action" @click="submitPhotos" :disabled="uploadBusy || !photos.length">{{ uploadBusy ? '사진 제출 중…' : '사진 제출하기' }}</button>
+      </section>
       <section v-if="recordOpen && activeVerification" class="record-view" role="dialog" aria-modal="true" aria-labelledby="record-title" @keydown.esc="closeRecordView" @keydown.tab="trapPermissionModalFocus">
         <div class="record-view__panel">
           <button ref="recordCloseButton" type="button" class="record-view__close" aria-label="기록 닫기" @click="closeRecordView">×</button>

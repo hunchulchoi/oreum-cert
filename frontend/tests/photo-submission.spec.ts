@@ -77,7 +77,7 @@ test('an upload failure retries against the same verification instead of creatin
   await reachPhotoStep(page)
 
   await page.getByRole('button', { name: '사진 제출하기' }).click()
-  await expect(page.getByText('사진을 제출하지 못했습니다. 형식·용량을 확인한 뒤 다시 시도해 주세요.')).toBeVisible()
+  await expect(page.getByText('사진을 제출하지 못했습니다. 같은 사진으로 다시 시도해 주세요.')).toBeVisible()
 
   await page.getByRole('button', { name: '사진 제출하기' }).click()
   await expect(page.getByTestId('receipt-id')).toHaveText('verification-1')
@@ -101,9 +101,11 @@ test('rapid repeated clicks issue a single creation request', async ({ page }) =
   })
   await reachPhotoStep(page)
 
-  const submit = page.locator('.photo-submit button')
-  await submit.dispatchEvent('click')
-  await submit.dispatchEvent('click')
+  const submit = page.getByRole('button', { name: '사진 제출하기' })
+  await submit.evaluate(button => {
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  })
   await expect(page.getByTestId('receipt-id')).toHaveText('verification-1')
   await expect(page.getByTestId('review-status')).toHaveText('상태를 불러오지 못함')
 
