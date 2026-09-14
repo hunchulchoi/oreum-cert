@@ -58,11 +58,22 @@ test('shows retention notice before photo submission with policy facts', async (
   await expect(notice).not.toContainText(/DELETE\s*\/api\/v1\/me|계정\s*탈퇴|API\s*전용/)
   await expect(notice).not.toContainText(/즉시\s*삭제|수동\s*삭제/)
 
-  const noticeBox = await notice.boundingBox()
-  const submitBox = await submit.boundingBox()
-  expect(noticeBox).not.toBeNull()
-  expect(submitBox).not.toBeNull()
-  expect((noticeBox?.y ?? 0) + (noticeBox?.height ?? 0)).toBeLessThanOrEqual(submitBox?.y ?? 0)
+  const placement = await page.evaluate(async () => {
+    await document.fonts.ready
+    const noticeElement = document.querySelector('[data-testid="photo-retention-notice"]')
+    const submitElement = Array.from(document.querySelectorAll('button'))
+      .find(button => button.textContent?.trim() === '사진 제출')
+    if (!noticeElement || !submitElement) return null
+    const noticeRect = noticeElement.getBoundingClientRect()
+    const submitRect = submitElement.getBoundingClientRect()
+    return {
+      noticePrecedesSubmit: Boolean(noticeElement.compareDocumentPosition(submitElement) & Node.DOCUMENT_POSITION_FOLLOWING),
+      gap: submitRect.top - noticeRect.bottom,
+    }
+  })
+  expect(placement).not.toBeNull()
+  expect(placement?.noticePrecedesSubmit).toBe(true)
+  expect(placement?.gap).toBeGreaterThanOrEqual(0)
 })
 
 test('opens the retention disclosure with keyboard', async ({ page }) => {
