@@ -247,7 +247,10 @@ test('logout clears all restored member verification state', async ({ page }) =>
   await page.getByRole('button', { name: '로그아웃' }).click()
 
   await expect(page.getByTestId('receipt-id')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '기록하기' })).toBeDisabled()
+  const recordNavigation = page.getByRole('button', { name: '기록하기' })
+  await expect(recordNavigation).toBeEnabled()
+  await recordNavigation.click()
+  await expect(page.getByText('아직 확인할 인증 기록이 없습니다. 오름 인증을 완료하면 이곳에서 확인할 수 있어요.')).toBeVisible()
   await expect(page.getByText('중앙의 목표 지점으로 이동하면 인증할 수 있어요.')).toBeVisible()
   await expect(page.locator('#photos')).toHaveCount(0)
 })

@@ -1,0 +1,78 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const OREUM = { id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }
+const RECORD = {
+  verificationId: 'verification-1', oreumId: OREUM.id, status: 'APPROVED', reason: null,
+  updatedAt: '2026-09-14T10:00:00Z',
+  location: { verdict: 'QUALIFIED', reasonCode: null, distanceBucketMeters: 20, accuracyBucketMeters: 10, measuredAgeSeconds: 1, policyVersion: 1 },
+  album: { photos: [{ photoId: 'photo-1', cover: true, contentType: 'image/jpeg' }] },
+}
+
+async function stubApp(page: Page, records: typeof RECORD[] = []) {
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [OREUM] } }))
+  await page.route('**/api/v1/oreums/oreum-1', route => route.fulfill({
+    json: { oreum: OREUM, mapLocation: { latitude: 33.52, longitude: 126.83, label: '정상', radiusMeters: 100 } },
+  }))
+  await page.route('**/api/v1/public/integrations', route => route.fulfill({ json: { kakao: { oauthEnabled: false, maps: { enabled: false, javascriptKey: null } } } }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '검수회원' } }))
+  await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: records }))
+}
+
+test('shows only functional navigation and explains an unavailable record', async ({ page }) => {
+  await stubApp(page)
+  await page.goto('/#certification')
+
+  const navigation = page.getByRole('navigation', { name: '주요 메뉴' })
+  await expect(navigation.getByRole('button')).toHaveCount(2)
+  await expect(navigation.getByText('나의 오름')).toHaveCount(0)
+  await expect(navigation.getByText('더보기')).toHaveCount(0)
+  await expect(navigation.getByRole('button', { name: '오름 인증' })).toHaveAttribute('aria-current', 'page')
+
+  await navigation.getByRole('button', { name: '기록하기' }).click()
+  await expect(page).toHaveURL(/#record$/)
+  await expect(page.getByText('아직 확인할 인증 기록이 없습니다. 오름 인증을 완료하면 이곳에서 확인할 수 있어요.')).toBeVisible()
+  await expect(navigation.getByRole('button', { name: '기록하기' })).toHaveAttribute('aria-current', 'page')
+
+  await navigation.getByRole('button', { name: '기록하기' }).click()
+  await page.goBack()
+  await expect(page).toHaveURL(/#certification$/)
+
+  await expect(page.getByText('아직 확인할 인증 기록이 없습니다.')).toHaveCount(0)
+})
+
+test('opens a record route and closes it with browser back', async ({ page }) => {
+  await stubApp(page, [RECORD])
+  await page.goto('/#certification')
+  const recordButton = page.getByRole('button', { name: '기록하기' })
+  await recordButton.click()
+
+  await expect(page).toHaveURL(/#record$/)
+  await expect(page.getByRole('dialog', { name: '내 인증 기록' })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/#certification$/)
+  await expect(page.getByRole('dialog', { name: '내 인증 기록' })).toBeHidden()
+  await expect(recordButton).toBeFocused()
+})
+
+test('supports direct record URLs and refresh', async ({ page }) => {
+  await stubApp(page, [RECORD])
+  await page.goto('/#record')
+  await expect(page.getByRole('dialog', { name: '내 인증 기록' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '기록하기' })).toHaveAttribute('aria-current', 'page')
+
+  await page.reload()
+  await expect(page).toHaveURL(/#record$/)
+  await expect(page.getByRole('dialog', { name: '내 인증 기록' })).toBeVisible()
+})
+
+test('closes a direct record URL without losing keyboard focus', async ({ page }) => {
+  await stubApp(page, [RECORD])
+  await page.goto('/#record')
+  await expect(page.getByRole('dialog', { name: '내 인증 기록' })).toBeVisible()
+
+  await page.keyboard.press('Escape')
+
+  await expect(page).toHaveURL(/#certification$/)
+  await expect(page.getByRole('dialog', { name: '내 인증 기록' })).toBeHidden()
+  await expect(page.getByRole('button', { name: '오름 인증' })).toBeFocused()
+})

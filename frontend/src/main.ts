@@ -1,4 +1,4 @@
-import { computed, createApp, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, createApp, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import './style.css'
 import './hero-adjust.css'
 
@@ -120,6 +120,9 @@ const App = {
     const activeVerification = ref<MyVerification | null>(null)
     const receiptStatusUnavailable = ref(false)
     const recordOpen = ref(false)
+    const navigationSection = ref<'certification' | 'record'>(window.location.hash === '#record' ? 'record' : 'certification')
+    const navigationStatus = ref('')
+    const certificationNavigationButton = ref<HTMLButtonElement | null>(null)
     const recordCloseButton = ref<HTMLButtonElement | null>(null)
     const recordTrigger = ref<HTMLElement | null>(null)
     const locationPermissionPreflight = ref(false)
@@ -171,6 +174,7 @@ const App = {
     })
 
     onMounted(async () => {
+      window.addEventListener('popstate', syncNavigationFromUrl)
       if (loginResult) {
         initialUrl.searchParams.delete('login')
         history.replaceState({}, '', `${initialUrl.pathname}${initialUrl.search}${initialUrl.hash}`)
@@ -208,8 +212,12 @@ const App = {
         await loadSelectedOreumMap()
       } catch {
         status.value = '오름 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
+      } finally {
+        await syncNavigationFromUrl()
       }
     })
+
+    onBeforeUnmount(() => window.removeEventListener('popstate', syncNavigationFromUrl))
 
     async function loadInitialOreum() {
       let selectedId = initialUrl.searchParams.get('oreum')
@@ -419,6 +427,7 @@ const App = {
         locationPermissionDenied.value = false
         permissionCheckBusy.value = false
         status.value = '중앙의 목표 지점으로 이동하면 인증할 수 있어요.'
+        await syncNavigationFromUrl()
       } catch {
         logoutStatus.value = '로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.'
       } finally {
@@ -643,21 +652,63 @@ const App = {
       }
     }
 
-    async function openRecordView() {
-      if (!activeVerification.value) return
-      recordTrigger.value = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    async function syncNavigationFromUrl() {
+      navigationSection.value = window.location.hash === '#record' ? 'record' : 'certification'
+      if (navigationSection.value !== 'record') {
+        const wasOpen = recordOpen.value
+        recordOpen.value = false
+        navigationStatus.value = ''
+        if (wasOpen) {
+          await nextTick()
+          const focusTarget = recordTrigger.value ?? certificationNavigationButton.value
+          focusTarget?.focus()
+        }
+        return
+      }
+      if (!activeVerification.value) {
+        recordOpen.value = false
+        navigationStatus.value = '아직 확인할 인증 기록이 없습니다. 오름 인증을 완료하면 이곳에서 확인할 수 있어요.'
+        return
+      }
+      navigationStatus.value = ''
+      if (recordOpen.value) return
       recordOpen.value = true
       await nextTick()
       recordCloseButton.value?.focus()
     }
 
-    async function closeRecordView() {
-      recordOpen.value = false
-      await nextTick()
-      recordTrigger.value?.focus()
+    async function openRecordView() {
+      recordTrigger.value = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      if (navigationSection.value === 'record') {
+        await syncNavigationFromUrl()
+        return
+      }
+      const url = new URL(window.location.href)
+      url.hash = 'record'
+      history.pushState({ ...(history.state ?? {}), oreumRecordRoute: true }, '', `${url.pathname}${url.search}${url.hash}`)
+      await syncNavigationFromUrl()
     }
 
-    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, verificationId, submitted, selectPhotos, submitPhotos, integrations, profile, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, openRecordView, closeRecordView }
+    async function openCertificationView() {
+      if (navigationSection.value === 'certification') return
+      const url = new URL(window.location.href)
+      url.hash = 'certification'
+      history.pushState({ ...(history.state ?? {}), oreumRecordRoute: false }, '', `${url.pathname}${url.search}${url.hash}`)
+      await syncNavigationFromUrl()
+    }
+
+    async function closeRecordView() {
+      if (history.state?.oreumRecordRoute) {
+        history.back()
+        return
+      }
+      const url = new URL(window.location.href)
+      url.hash = 'certification'
+      history.replaceState({ ...(history.state ?? {}), oreumRecordRoute: false }, '', `${url.pathname}${url.search}${url.hash}`)
+      await syncNavigationFromUrl()
+    }
+
+    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, verificationId, submitted, selectPhotos, submitPhotos, integrations, profile, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton }
   },
   template: `
     <main class="app">
@@ -728,7 +779,8 @@ const App = {
         <a v-if="!profile && integrations?.kakao.oauthEnabled" class="primary-action primary-action--link" href="/api/v1/auth/kakao">카카오 로그인 후 인증하기 →</a>
         <button v-else class="primary-action" @click="primaryAction" :disabled="submitted || busy || permissionCheckBusy || verdict === 'QUALIFIED' || !oreum">{{ ctaLabel }}</button>
         <p class="privacy">▣ 이용자의 위치와 촬영한 사진은 오름 인증 목적으로만 사용되며, 안전하게 보호됩니다.</p>
-        <nav><b>⌂<span>오름하기</span></b><button type="button" class="nav-item" :disabled="!activeVerification" @click="openRecordView">⌑<span>기록하기</span></button><b>△<span>나의 오름</span></b><b>☰<span>더보기</span></b></nav>
+        <p v-if="navigationStatus" class="navigation-status" role="status">{{ navigationStatus }}</p>
+        <nav aria-label="주요 메뉴"><button ref="certificationNavigationButton" type="button" class="nav-item" :class="{ active: navigationSection === 'certification' }" :aria-current="navigationSection === 'certification' ? 'page' : undefined" @click="openCertificationView">⌂<span>오름 인증</span></button><button type="button" class="nav-item" :class="{ active: navigationSection === 'record' }" :aria-current="navigationSection === 'record' ? 'page' : undefined" @click="openRecordView">⌑<span>기록하기</span></button></nav>
       </section>
       <section v-if="measured && !submitted" class="photo-submit"><label for="photos">현장 사진 <small>JPEG · PNG · WebP / 장당 10MB · 최대 10장</small></label><input id="photos" ref="photoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple :disabled="uploadBusy" @change="selectPhotos"><p aria-live="polite">{{ uploadStatus || '대표 사진은 첫 번째로 선택한 사진입니다. EXIF 위치 정보는 제거해 비공개 보관합니다.' }}</p><button @click="submitPhotos" :disabled="uploadBusy || !photos.length">{{ uploadBusy ? '사진 제출 중…' : '사진 제출하기' }}</button></section>
       <section v-if="recordOpen && activeVerification" class="record-view" role="dialog" aria-modal="true" aria-labelledby="record-title" @keydown.esc="closeRecordView" @keydown.tab="trapPermissionModalFocus">
