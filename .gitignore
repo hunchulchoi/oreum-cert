@@ -12,4 +12,5 @@ frontend/playwright-report/
 .playwright-cli/
 .impeccable/review/
 .env
+.env.local
 *.log
