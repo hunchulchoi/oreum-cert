@@ -1,6 +1,7 @@
 package link.devfor.oreumcert.auth;
 
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -54,24 +55,30 @@ public class KakaoAuthenticationController {
     @GetMapping("/callback")
     public void callback(@RequestParam(required = false) String code, @RequestParam(required = false) String state,
                          @RequestParam(required = false) String error, HttpSession session,
-                         HttpServletResponse response) throws IOException {
+                         HttpServletRequest request, HttpServletResponse response) throws IOException {
         requireEnabled();
-        if (error != null) {
-            session.removeAttribute(OAUTH_STATE_SESSION_KEY);
-            response.sendRedirect("/?login=cancelled");
-            return;
-        }
         var expected = session.getAttribute(OAUTH_STATE_SESSION_KEY);
         session.removeAttribute(OAUTH_STATE_SESSION_KEY);
-        if (!(expected instanceof String expectedState) || code == null || state == null
-                || !MessageDigest.isEqual(expectedState.getBytes(StandardCharsets.UTF_8), state.getBytes(StandardCharsets.UTF_8))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "카카오 로그인 요청을 확인할 수 없습니다. 다시 시도해 주세요.");
+        var validState = expected instanceof String expectedState && state != null
+                && MessageDigest.isEqual(expectedState.getBytes(StandardCharsets.UTF_8), state.getBytes(StandardCharsets.UTF_8));
+        if (error != null) {
+            response.sendRedirect(validState && "access_denied".equals(error) ? "/?login=cancelled" : "/?login=failed");
+            return;
         }
-        var profile = client.exchange(code);
-        var principal = authentication.kakaoLogin(profile.subject(), profile.displayName(), java.time.Instant.now());
-        session.setAttribute(AuthenticationService.SESSION_USER_REF, principal.userRef());
-        session.setAttribute(AuthenticationService.SESSION_ROLE, principal.role().name());
-        response.sendRedirect("/?login=kakao");
+        if (!validState || code == null) {
+            response.sendRedirect("/?login=failed");
+            return;
+        }
+        try {
+            var profile = client.exchange(code);
+            var principal = authentication.kakaoLogin(profile.subject(), profile.displayName(), java.time.Instant.now());
+            request.changeSessionId();
+            session.setAttribute(AuthenticationService.SESSION_USER_REF, principal.userRef());
+            session.setAttribute(AuthenticationService.SESSION_ROLE, principal.role().name());
+            response.sendRedirect("/?login=kakao");
+        } catch (ResponseStatusException exception) {
+            response.sendRedirect("/?login=failed");
+        }
     }
 
     private void requireEnabled() {

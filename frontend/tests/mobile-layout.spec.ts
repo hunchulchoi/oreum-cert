@@ -2,6 +2,13 @@ import { expect, test } from '@playwright/test'
 
 test.use({ viewport: { width: 360, height: 800 } })
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/me/profile', route => route.fulfill({
+    json: { userRef: 'member-1', displayName: '검수회원' },
+  }))
+  await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: [] }))
+})
+
 test('keeps the location controls inside a 360px viewport with a 44px touch target', async ({ page }) => {
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
     json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },

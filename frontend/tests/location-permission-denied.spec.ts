@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/me/profile', route => route.fulfill({
+    json: { userRef: 'member-1', displayName: '검수회원' },
+  }))
+  await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: [] }))
+})
+
 async function requestLocationPermission(page: Page) {
   await page.getByRole('button', { name: /인증 지점 확인/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()

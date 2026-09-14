@@ -25,6 +25,11 @@ type MyVerification = {
   album: { photos: { photoId: string; cover: boolean; contentType: string }[] }
 }
 
+const AUTHENTICATED_SESSION_MARKER = 'oreum.authenticated-session'
+const SELECTED_OREUM_MARKER = 'oreum.selected-id'
+const AUTH_RESUME_MARKER = 'oreum.auth-resume'
+type AuthResume = { step: 'LOCATION' | 'PHOTO'; verificationId?: string }
+
 type KakaoMaps = {
   load(callback: () => void): void
   LatLng: new (latitude: number, longitude: number) => unknown
@@ -125,6 +130,13 @@ const App = {
     const locationTrigger = ref<HTMLElement | null>(null)
     const integrations = ref<IntegrationSettings | null>(null)
     const profile = ref<Profile | null>(null)
+    const initialUrl = new URL(window.location.href)
+    const loginResult = initialUrl.searchParams.get('login')
+    const authNotice = ref(loginResult === 'cancelled'
+      ? '카카오 로그인이 취소되었습니다. 인증하려면 다시 시작해 주세요.'
+      : loginResult === 'failed'
+        ? '카카오 로그인을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+        : '')
     const logoutBusy = ref(false)
     const logoutStatus = ref('')
     const mapElement = ref<HTMLElement | null>(null)
@@ -159,24 +171,119 @@ const App = {
     })
 
     onMounted(async () => {
+      if (loginResult) {
+        initialUrl.searchParams.delete('login')
+        history.replaceState({}, '', `${initialUrl.pathname}${initialUrl.search}${initialUrl.hash}`)
+      }
       try {
         const [response, integrationResponse, profileResponse] = await Promise.all([
-          fetch('/api/v1/oreums?size=1'),
+          loadInitialOreum(),
           fetch('/api/v1/public/integrations'),
           fetch('/api/v1/me/profile'),
         ])
-        const data = await response.json()
-        oreum.value = data.items[0]
+        oreum.value = response
+        if (oreum.value) {
+          try { sessionStorage.setItem(SELECTED_OREUM_MARKER, oreum.value.id) } catch { /* Storage can be unavailable in private contexts. */ }
+        }
         if (integrationResponse.ok) integrations.value = await integrationResponse.json()
         if (profileResponse.ok) {
           profile.value = await profileResponse.json()
-          await restoreMemberVerifications()
+          try { sessionStorage.setItem(AUTHENTICATED_SESSION_MARKER, 'true') } catch { /* Storage can be unavailable in private contexts. */ }
+          if (loginResult === 'kakao') authNotice.value = '카카오 로그인이 완료되었습니다.'
+          const historyLoaded = await restoreMemberVerifications()
+          if (profile.value && historyLoaded) resumeAfterAuthentication()
+          else if (profile.value && readAuthResume()) {
+            status.value = '이전 인증 진행 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.'
+          }
+        } else if (loginResult === 'kakao') {
+          clearAuthenticatedSessionMarker()
+          authNotice.value = '카카오 로그인 후 세션을 확인하지 못했습니다. 다시 로그인해 주세요.'
+        } else if (loginResult === 'cancelled' || loginResult === 'failed') {
+          clearAuthenticatedSessionMarker()
+        } else {
+          try {
+            if (sessionStorage.getItem(AUTHENTICATED_SESSION_MARKER) === 'true') showSessionExpired()
+          } catch { /* Anonymous fallback remains available without storage. */ }
         }
         await loadSelectedOreumMap()
       } catch {
         status.value = '오름 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
       }
     })
+
+    async function loadInitialOreum() {
+      let selectedId = initialUrl.searchParams.get('oreum')
+      if (!selectedId) {
+        try { selectedId = sessionStorage.getItem(SELECTED_OREUM_MARKER) } catch { /* Use the featured oreum when storage is unavailable. */ }
+      }
+      if (selectedId) {
+        try {
+          const selectedResponse = await fetch(`/api/v1/oreums/${encodeURIComponent(selectedId)}`)
+          if (selectedResponse.ok) {
+            const detail = await selectedResponse.json() as { oreum?: Oreum }
+            if (detail.oreum) return detail.oreum
+          }
+        } catch { /* Fall back to the featured oreum when a saved selection is stale. */ }
+      }
+      const response = await fetch('/api/v1/oreums?size=1')
+      if (!response.ok) throw new Error('oreum unavailable')
+      const data = await response.json() as { items?: Oreum[] }
+      return data.items?.[0] ?? null
+    }
+
+    function clearAuthenticatedSessionMarker() {
+      try { sessionStorage.removeItem(AUTHENTICATED_SESSION_MARKER) } catch { /* Local cleanup is best effort. */ }
+    }
+
+    function readAuthResume() {
+      try {
+        const raw = sessionStorage.getItem(AUTH_RESUME_MARKER)
+        if (!raw) return null
+        const saved = JSON.parse(raw) as Partial<AuthResume>
+        if (saved.step !== 'LOCATION' && saved.step !== 'PHOTO') return null
+        return { step: saved.step, verificationId: typeof saved.verificationId === 'string' ? saved.verificationId : undefined } satisfies AuthResume
+      } catch {
+        return null
+      }
+    }
+
+    function clearAuthResume() {
+      try { sessionStorage.removeItem(AUTH_RESUME_MARKER) } catch { /* Local cleanup is best effort. */ }
+    }
+
+    function resumeAfterAuthentication() {
+      const resume = readAuthResume()
+      if (!resume) return
+      clearAuthResume()
+      photos.value = []
+      if (resume.step === 'PHOTO' && activeVerification.value?.location && measured.value) {
+        status.value = '로그인이 복구되었습니다. 현장 사진을 다시 선택해 제출해 주세요.'
+        uploadStatus.value = '보안을 위해 이전에 선택한 사진은 보관하지 않았습니다. 사진을 다시 선택해 주세요.'
+        return
+      }
+      challengeId.value = null
+      measured.value = false
+      verdict.value = null
+      distanceBucket.value = null
+      status.value = '로그인이 복구되었습니다. 위치를 다시 확인해 주세요.'
+    }
+
+    function showSessionExpired() {
+      try {
+        const hasCurrentProgress = measured.value || photos.value.length > 0 || verificationId.value !== null
+        if (!readAuthResume() || hasCurrentProgress) {
+          const resume: AuthResume = {
+            step: hasCurrentProgress ? 'PHOTO' : 'LOCATION',
+            ...(verificationId.value ? { verificationId: verificationId.value } : {}),
+          }
+          sessionStorage.setItem(AUTH_RESUME_MARKER, JSON.stringify(resume))
+        }
+      } catch { /* Resume guidance is best effort when storage is unavailable. */ }
+      clearAuthenticatedSessionMarker()
+      profile.value = null
+      authNotice.value = '로그인 세션이 만료되었습니다. 선택한 오름에서 다시 로그인해 주세요.'
+      status.value = '로그인이 필요합니다. 카카오 로그인 후 위치 인증을 다시 진행해 주세요.'
+    }
 
     async function loadSelectedOreumMap() {
       if (!oreum.value || mapLoading.value) return
@@ -235,32 +342,44 @@ const App = {
     }
 
     async function restoreMemberVerifications() {
-      if (!oreum.value) return
+      if (!oreum.value) return false
       const generation = sessionGeneration
       try {
         const response = await fetch('/api/v1/me/verifications')
-        if (!response.ok || generation !== sessionGeneration) return
+        if (response.status === 401 && generation === sessionGeneration) {
+          showSessionExpired()
+          return false
+        }
+        if (!response.ok || generation !== sessionGeneration) return false
         const items = await response.json() as MyVerification[]
-        if (!Array.isArray(items) || generation !== sessionGeneration) return
-        const latest = items
-          .filter(item => item.oreumId === oreum.value?.id)
-          .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0]
+        if (!Array.isArray(items) || generation !== sessionGeneration) return false
+        const resume = readAuthResume()
+        const latest = resume
+          ? resume.verificationId
+            ? items.find(item => item.verificationId === resume.verificationId && item.oreumId === oreum.value?.id)
+            : undefined
+          : items.filter(item => item.oreumId === oreum.value?.id)
+            .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0]
         if (latest) applyVerification(latest)
+        return true
       } catch {
         // The empty state remains truthful when the member history cannot be loaded.
+        return false
       }
     }
 
     async function refreshActiveVerification(preferredId: string, generation: number) {
       try {
         const response = await fetch('/api/v1/me/verifications')
+        if (response.status === 401 && generation === sessionGeneration) throw new Error('session expired')
         if (!response.ok || generation !== sessionGeneration) return null
         const items = await response.json() as MyVerification[]
         if (!Array.isArray(items) || generation !== sessionGeneration) return null
         const exact = items.find(item => item.verificationId === preferredId)
         if (exact) applyVerification(exact)
         return exact ?? null
-      } catch {
+      } catch (error) {
+        if (error instanceof Error && error.message === 'session expired') throw error
         return null
       }
     }
@@ -281,6 +400,8 @@ const App = {
         if (!response.ok) throw new Error('logout failed')
         sessionGeneration += 1
         profile.value = null
+        clearAuthenticatedSessionMarker()
+        clearAuthResume()
         activeVerification.value = null
         verificationId.value = null
         submitted.value = false
@@ -315,6 +436,10 @@ const App = {
       try {
         const challengeResponse = await fetch(`/api/v1/oreums/${oreum.value.id}/location-challenges`, { method: 'POST' })
         if (generation !== sessionGeneration) return
+        if (challengeResponse.status === 401) {
+          showSessionExpired()
+          return
+        }
         if (!challengeResponse.ok) {
           status.value = '위치 인증을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.'
           return
@@ -340,6 +465,10 @@ const App = {
           })
         })
         if (generation !== sessionGeneration) return
+        if (response.status === 401) {
+          showSessionExpired()
+          return
+        }
         if (!response.ok) {
           status.value = '위치 인증 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.'
           return
@@ -460,6 +589,7 @@ const App = {
           })
           if (!created.ok) {
             const problem = await created.json().catch(() => null) as { code?: string } | null
+            if (created.status === 401) throw new Error('session expired')
             if (created.status === 403 && problem?.code === 'MEMBER_SUSPENDED') throw new Error('member suspended')
             throw new Error('verification creation failed')
           }
@@ -473,6 +603,7 @@ const App = {
         const uploaded = await fetch(`/api/v1/verifications/${verificationId.value}/photos`, { method: 'POST', body: form })
         if (!uploaded.ok) {
           const problem = await uploaded.json().catch(() => null) as { code?: string } | null
+          if (uploaded.status === 401) throw new Error('session expired')
           if (uploaded.status === 403 && problem?.code === 'MEMBER_SUSPENDED') throw new Error('member suspended')
           if (uploaded.status === 404) {
             verificationId.value = null
@@ -495,6 +626,11 @@ const App = {
       } catch (error) {
         if (generation !== sessionGeneration) return
         const message = error instanceof Error ? error.message : ''
+        if (message === 'session expired') {
+          showSessionExpired()
+          uploadStatus.value = '로그인 세션이 만료되었습니다. 다시 로그인한 뒤 제출해 주세요.'
+          return
+        }
         uploadStatus.value = message === 'member suspended'
           ? '현재 계정은 인증과 사진 제출을 할 수 없습니다. 계정 상태를 확인해 주세요.'
           : message === 'verification missing'
@@ -521,7 +657,7 @@ const App = {
       recordTrigger.value?.focus()
     }
 
-    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, verificationId, submitted, selectPhotos, submitPhotos, integrations, profile, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, openRecordView, closeRecordView }
+    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, verificationId, submitted, selectPhotos, submitPhotos, integrations, profile, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, openRecordView, closeRecordView }
   },
   template: `
     <main class="app">
@@ -559,6 +695,7 @@ const App = {
             <template v-else><b>MVP DEMO</b><span>지금은, 가볍게 경험해보세요.</span></template>
           </div>
         </header>
+        <section v-if="authNotice" class="auth-notice" role="status"><p>{{ authNotice }}</p><a v-if="!profile && integrations?.kakao.oauthEnabled" href="/api/v1/auth/kakao">카카오 로그인 다시 시작</a></section>
         <section class="terrain">
           <aside class="oreum-record">
             <small>선택한 오름</small><h1>{{ oreum?.name || '새별오름' }}</h1><b>해발 {{ oreum?.altitudeMeters || 519 }}m</b>
@@ -588,7 +725,8 @@ const App = {
           </dl>
           <button v-if="activeVerification" type="button" class="record-action" @click="openRecordView">기록 보기</button>
         </section>
-        <button class="primary-action" @click="primaryAction" :disabled="submitted || busy || permissionCheckBusy || verdict === 'QUALIFIED' || !oreum">{{ ctaLabel }}</button>
+        <a v-if="!profile && integrations?.kakao.oauthEnabled" class="primary-action primary-action--link" href="/api/v1/auth/kakao">카카오 로그인 후 인증하기 →</a>
+        <button v-else class="primary-action" @click="primaryAction" :disabled="submitted || busy || permissionCheckBusy || verdict === 'QUALIFIED' || !oreum">{{ ctaLabel }}</button>
         <p class="privacy">▣ 이용자의 위치와 촬영한 사진은 오름 인증 목적으로만 사용되며, 안전하게 보호됩니다.</p>
         <nav><b>⌂<span>오름하기</span></b><button type="button" class="nav-item" :disabled="!activeVerification" @click="openRecordView">⌑<span>기록하기</span></button><b>△<span>나의 오름</span></b><b>☰<span>더보기</span></b></nav>
       </section>

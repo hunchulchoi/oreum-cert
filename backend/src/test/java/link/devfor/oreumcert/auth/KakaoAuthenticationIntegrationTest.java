@@ -1,5 +1,7 @@
 package link.devfor.oreumcert.auth;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -44,6 +46,7 @@ class KakaoAuthenticationIntegrationTest {
     @Test
     void completesKakaoCallbackOnlyForTheStateIssuedToTheSameSession() throws Exception {
         var session = new MockHttpSession();
+        var originalSessionId = session.getId();
         mockMvc.perform(get("/api/v1/auth/kakao").session(session))
                 .andExpect(status().is3xxRedirection());
 
@@ -53,6 +56,9 @@ class KakaoAuthenticationIntegrationTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/?login=kakao"));
 
+        assertNotEquals(originalSessionId, session.getId());
+        assertNull(session.getAttribute(KakaoAuthenticationController.OAUTH_STATE_SESSION_KEY));
+
         mockMvc.perform(get("/api/v1/me/profile").session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userRef").value("kakao-123456"))
@@ -60,10 +66,56 @@ class KakaoAuthenticationIntegrationTest {
     }
 
     @Test
-    void rejectsACallbackWhoseStateWasNotIssuedToTheSession() throws Exception {
+    void returnsAnInvalidCallbackToTheLoginRecoveryScreen() throws Exception {
         mockMvc.perform(get("/api/v1/auth/kakao/callback")
                         .param("code", "verified-code").param("state", "forged"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/?login=failed"));
+    }
+
+    @Test
+    void returnsProviderCancellationToTheLoginRecoveryScreen() throws Exception {
+        var session = new MockHttpSession();
+        mockMvc.perform(get("/api/v1/auth/kakao").session(session));
+        var state = (String) session.getAttribute(KakaoAuthenticationController.OAUTH_STATE_SESSION_KEY);
+        mockMvc.perform(get("/api/v1/auth/kakao/callback").param("error", "access_denied").param("state", state).session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/?login=cancelled"));
+
+        assertNull(session.getAttribute(KakaoAuthenticationController.OAUTH_STATE_SESSION_KEY));
+        mockMvc.perform(get("/api/v1/auth/kakao/callback")
+                        .param("code", "verified-code").param("state", state).session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/?login=failed"));
+    }
+
+    @Test
+    void returnsOtherProviderErrorsAndMissingCodesToTheLoginRecoveryScreen() throws Exception {
+        var errorSession = new MockHttpSession();
+        mockMvc.perform(get("/api/v1/auth/kakao").session(errorSession));
+        var errorState = (String) errorSession.getAttribute(KakaoAuthenticationController.OAUTH_STATE_SESSION_KEY);
+        mockMvc.perform(get("/api/v1/auth/kakao/callback")
+                        .param("error", "temporarily_unavailable").param("state", errorState).session(errorSession))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/?login=failed"));
+
+        var missingCodeSession = new MockHttpSession();
+        mockMvc.perform(get("/api/v1/auth/kakao").session(missingCodeSession));
+        var missingCodeState = (String) missingCodeSession.getAttribute(KakaoAuthenticationController.OAUTH_STATE_SESSION_KEY);
+        mockMvc.perform(get("/api/v1/auth/kakao/callback").param("state", missingCodeState).session(missingCodeSession))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/?login=failed"));
+    }
+
+    @Test
+    void returnsProviderExchangeFailureToTheLoginRecoveryScreen() throws Exception {
+        var session = new MockHttpSession();
+        mockMvc.perform(get("/api/v1/auth/kakao").session(session));
+        var state = (String) session.getAttribute(KakaoAuthenticationController.OAUTH_STATE_SESSION_KEY);
+        mockMvc.perform(get("/api/v1/auth/kakao/callback")
+                        .param("code", "provider-failure").param("state", state).session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/?login=failed"));
     }
 
     @TestConfiguration
@@ -71,7 +123,13 @@ class KakaoAuthenticationIntegrationTest {
         @Bean
         @Primary
         KakaoOAuthClient kakaoOAuthClient() {
-            return authorizationCode -> new KakaoOAuthClient.Profile("123456", "카카오 오름러");
+            return authorizationCode -> {
+                if ("provider-failure".equals(authorizationCode)) {
+                    throw new org.springframework.web.server.ResponseStatusException(
+                            org.springframework.http.HttpStatus.BAD_GATEWAY, "provider unavailable");
+                }
+                return new KakaoOAuthClient.Profile("123456", "카카오 오름러");
+            };
         }
     }
 }

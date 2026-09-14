@@ -50,9 +50,7 @@ paths:
         - { name: state, in: query, schema: { type: string } }
         - { name: error, in: query, schema: { type: string } }
       responses:
-        '302': { description: Redirect to the app after success or user cancellation. }
-        '400': { $ref: '#/components/responses/Problem' }
-        '502': { $ref: '#/components/responses/Problem' }
+        '302': { description: Redirect to the app with login=kakao, login=cancelled, or login=failed. Provider details, code, and state are never copied into the redirect URL. }
         '503': { $ref: '#/components/responses/Problem' }
   /auth/logout:
     post:
