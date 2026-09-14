@@ -45,6 +45,8 @@ const App = {
     const photos = ref<File[]>([])
     const uploadBusy = ref(false)
     const uploadStatus = ref('')
+    const verificationId = ref<string | null>(null)
+    const submitted = ref(false)
     const locationPermissionPreflight = ref(false)
     const locationPermissionDenied = ref(false)
     const permissionCloseButton = ref<HTMLButtonElement | null>(null)
@@ -229,7 +231,7 @@ const App = {
     }
 
     async function submitPhotos() {
-      if (uploadBusy.value) return
+      if (uploadBusy.value || submitted.value) return
       if (!oreum.value || !photos.value.length) {
         uploadStatus.value = '대표 사진을 포함해 1~10장을 선택해 주세요.'
         return
@@ -241,26 +243,30 @@ const App = {
       uploadBusy.value = true
       uploadStatus.value = '비공개 보관용 사진을 준비하는 중입니다.'
       try {
-        const created = await fetch(`/api/v1/oreums/${oreum.value.id}/verifications`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(challengeId.value ? { locationChallengeId: challengeId.value } : {})
-        })
-        if (!created.ok) {
-          const problem = await created.json().catch(() => null) as { code?: string } | null
-          if (created.status === 403 && problem?.code === 'MEMBER_SUSPENDED') throw new Error('member suspended')
-          throw new Error('verification creation failed')
+        if (!verificationId.value) {
+          const created = await fetch(`/api/v1/oreums/${oreum.value.id}/verifications`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(challengeId.value ? { locationChallengeId: challengeId.value } : {})
+          })
+          if (!created.ok) {
+            const problem = await created.json().catch(() => null) as { code?: string } | null
+            if (created.status === 403 && problem?.code === 'MEMBER_SUSPENDED') throw new Error('member suspended')
+            throw new Error('verification creation failed')
+          }
+          const verification = await created.json()
+          verificationId.value = verification.verificationId
         }
-        const verification = await created.json()
         const form = new FormData()
         photos.value.forEach(photo => form.append('files', photo))
         form.append('coverIndex', '1')
-        const uploaded = await fetch(`/api/v1/verifications/${verification.verificationId}/photos`, { method: 'POST', body: form })
+        const uploaded = await fetch(`/api/v1/verifications/${verificationId.value}/photos`, { method: 'POST', body: form })
         if (!uploaded.ok) {
           const problem = await uploaded.json().catch(() => null) as { code?: string } | null
           if (uploaded.status === 403 && problem?.code === 'MEMBER_SUSPENDED') throw new Error('member suspended')
           throw new Error('photo upload failed')
         }
+        submitted.value = true
         uploadStatus.value = '사진을 비공개로 저장했습니다. 검토 대기 상태로 처리됩니다.'
       } catch (error) {
         uploadStatus.value = error instanceof Error && error.message === 'member suspended'
@@ -271,7 +277,7 @@ const App = {
       }
     }
 
-    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, selectPhotos, submitPhotos, integrations, profile, mapElement, mapLocation, mapStatus, mapReady, logout }
+    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, submitted, selectPhotos, submitPhotos, integrations, profile, mapElement, mapLocation, mapStatus, mapReady, logout }
   },
   template: `
     <main class="app">
@@ -332,7 +338,7 @@ const App = {
         <p class="privacy">▣ 이용자의 위치와 촬영한 사진은 오름 인증 목적으로만 사용되며, 안전하게 보호됩니다.</p>
         <nav><b>⌂<span>오름하기</span></b><b>⌑<span>기록하기</span></b><b>△<span>나의 오름</span></b><b>☰<span>더보기</span></b></nav>
       </section>
-      <section v-if="measured" class="photo-submit"><label for="photos">현장 사진 <small>JPEG · PNG · WebP / 장당 10MB · 최대 10장</small></label><input id="photos" ref="photoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple @change="selectPhotos"><p aria-live="polite">{{ uploadStatus || '대표 사진은 첫 번째로 선택한 사진입니다. EXIF 위치 정보는 제거해 비공개 보관합니다.' }}</p><button @click="submitPhotos" :disabled="uploadBusy || !photos.length">{{ uploadBusy ? '사진 제출 중…' : '사진 제출하기' }}</button></section>
+      <section v-if="measured" class="photo-submit"><label for="photos">현장 사진 <small>JPEG · PNG · WebP / 장당 10MB · 최대 10장</small></label><input id="photos" ref="photoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple @change="selectPhotos"><p aria-live="polite">{{ uploadStatus || '대표 사진은 첫 번째로 선택한 사진입니다. EXIF 위치 정보는 제거해 비공개 보관합니다.' }}</p><button @click="submitPhotos" :disabled="uploadBusy || !photos.length || submitted">{{ submitted ? '사진 제출 완료' : uploadBusy ? '사진 제출 중…' : '사진 제출하기' }}</button></section>
     </main>`
 }
 
