@@ -202,6 +202,132 @@
   .oreum-state--message h1 { font-size: 21px; }
 }
 
+.oreum-discovery {
+  margin: 0 0 18px;
+  padding: 18px;
+  border: 1px solid #495355;
+  border-radius: 18px;
+  background: rgba(27, 33, 34, .91);
+}
+
+.oreum-discovery__label {
+  margin: 0 0 10px;
+  color: #d9dddd;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.oreum-discovery__controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.oreum-discovery__controls input {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #667073;
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: #1b2122;
+  color: #f3f3f3;
+}
+
+.oreum-discovery__controls button,
+.oreum-discovery__status button,
+.oreum-switch-actions button,
+.oreum-discovery__item {
+  min-height: 44px;
+}
+
+.oreum-discovery__controls button,
+.oreum-discovery__status button {
+  border: 1px solid #f87828;
+  border-radius: 999px;
+  padding: 10px 16px;
+  background: #f87828;
+  color: #181b1c;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.oreum-discovery__status {
+  margin: 14px 0 0;
+  color: #c7cccc;
+  line-height: 1.5;
+}
+
+.oreum-discovery__status--error {
+  color: #f3d1ad;
+}
+
+.oreum-discovery__status p { margin: 0 0 10px; }
+
+.oreum-discovery__results {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oreum-discovery__item {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  border: 1px solid #495355;
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: #1b2122;
+  color: #f3f3f3;
+  text-align: left;
+}
+
+.oreum-discovery__item[aria-current='true'] {
+  border-color: #42ddeb;
+}
+
+.oreum-discovery__item strong {
+  font-size: 17px;
+}
+
+.oreum-discovery__item em,
+.oreum-discovery__item small {
+  color: #aeb4b5;
+  font-style: normal;
+  font-weight: 400;
+  word-break: keep-all;
+}
+
+.oreum-switch-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.oreum-switch-actions button {
+  border: 1px solid #667073;
+  border-radius: 999px;
+  padding: 10px 14px;
+  background: transparent;
+  color: #d9dddd;
+  font-weight: 800;
+}
+
+.oreum-switch-actions__confirm {
+  border-color: #f87828 !important;
+  background: #f87828 !important;
+  color: #181b1c !important;
+}
+
+@media (max-width: 599px) {
+  .oreum-discovery { padding: 16px; border-radius: 14px; }
+  .oreum-discovery__controls,
+  .oreum-switch-actions { grid-template-columns: 1fr; }
+}
+
 .photo-submit { display: grid; gap: 18px; scroll-margin-top: 20px; }
 .photo-submit__heading { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
 .photo-submit__heading h2 { margin: 0; font-size: 24px; }

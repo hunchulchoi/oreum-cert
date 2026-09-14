@@ -33,6 +33,7 @@ const RECORD_DOCUMENT_TITLE = '인증 기록 | OREUM CERT'
 type AuthResume = { step: 'LOCATION' | 'PHOTO'; verificationId?: string }
 type OreumLoadState = 'loading' | 'empty' | 'error' | 'ready'
 type OreumLoadErrorKind = 'server' | 'network' | 'invalid'
+type DiscoveryState = 'idle' | 'loading' | 'empty' | 'error' | 'results'
 type SelectedPhoto = { id: string; file: File; previewUrl: string }
 type PhotoRejection = { id: string; name: string; reason: string }
 
@@ -137,6 +138,14 @@ const App = {
     const oreumLoadMessage = ref('')
     const oreumRetryBusy = ref(false)
     const oreumRetryButton = ref<HTMLButtonElement | null>(null)
+    const discoveryQuery = ref('')
+    const discoveryItems = ref<Oreum[]>([])
+    const discoveryState = ref<DiscoveryState>('idle')
+    const discoveryMessage = ref('')
+    const discoveryBusy = ref(false)
+    const discoveryRetryButton = ref<HTMLButtonElement | null>(null)
+    const oreumSwitchOpen = ref(false)
+    const pendingOreum = ref<Oreum | null>(null)
     const status = ref('GPS 버튼을 누르면 합성 데이터 기준의 데모 위치 판정을 시작합니다.')
     const busy = ref(false)
     const measured = ref(false)
@@ -423,6 +432,109 @@ const App = {
       profile.value = null
       authNotice.value = '로그인 세션이 만료되었습니다. 선택한 오름에서 다시 로그인해 주세요.'
       status.value = '로그인이 필요합니다. 카카오 로그인 후 위치 인증을 다시 진행해 주세요.'
+    }
+
+    function hasInProgressCertification() {
+      return measured.value || photos.value.length > 0 || verificationId.value !== null || submitted.value
+    }
+
+    function resetCertificationProgress() {
+      sessionGeneration += 1
+      challengeId.value = null
+      measured.value = false
+      verdict.value = null
+      distanceBucket.value = null
+      clearPhotos()
+      uploadStatus.value = ''
+      uploadBusy.value = false
+      uploadRetryLocked.value = false
+      verificationId.value = null
+      submitted.value = false
+      activeVerification.value = null
+      receiptStatusUnavailable.value = false
+      recordOpen.value = false
+      busy.value = false
+      locationPermissionPreflight.value = false
+      locationPermissionDenied.value = false
+      permissionCheckBusy.value = false
+      status.value = 'GPS 버튼을 누르면 합성 데이터 기준의 데모 위치 판정을 시작합니다.'
+    }
+
+    async function applySelectedOreum(next: Oreum, { resetProgress }: { resetProgress: boolean }) {
+      if (resetProgress) resetCertificationProgress()
+      oreum.value = next
+      oreumLoadState.value = 'ready'
+      mapLocation.value = null
+      mapReady.value = false
+      mapStatus.value = ''
+      mapLoading.value = false
+      try { sessionStorage.setItem(SELECTED_OREUM_MARKER, next.id) } catch { /* Storage can be unavailable in private contexts. */ }
+      const url = new URL(window.location.href)
+      url.searchParams.set('oreum', next.id)
+      history.replaceState({ ...(history.state ?? {}) }, '', `${url.pathname}${url.search}${url.hash}`)
+      if (profile.value) await restoreMemberVerifications()
+      await loadSelectedOreumMap()
+    }
+
+    async function searchOreums() {
+      if (discoveryBusy.value) return
+      discoveryBusy.value = true
+      discoveryState.value = 'loading'
+      discoveryMessage.value = ''
+      discoveryItems.value = []
+      try {
+        const params = new URLSearchParams({ size: '20' })
+        const query = discoveryQuery.value.trim()
+        if (query) params.set('query', query)
+        let response: Response
+        try { response = await fetch(`/api/v1/oreums?${params}`) } catch { throw new OreumLoadError('network') }
+        if (!response.ok) throw new OreumLoadError('server')
+        let data: unknown
+        try { data = await response.json() } catch { throw new OreumLoadError('invalid') }
+        if (typeof data !== 'object' || data === null || !Array.isArray((data as { items?: unknown }).items)) {
+          throw new OreumLoadError('invalid')
+        }
+        const items = (data as { items: unknown[] }).items
+        if (!items.every(isOreum)) throw new OreumLoadError('invalid')
+        discoveryItems.value = items
+        discoveryState.value = items.length ? 'results' : 'empty'
+      } catch (error) {
+        discoveryState.value = 'error'
+        discoveryMessage.value = error instanceof OreumLoadError && error.kind === 'server'
+          ? '서버가 오름 검색 결과를 응답하지 못했습니다.'
+          : error instanceof OreumLoadError && error.kind === 'invalid'
+            ? '받은 오름 검색 결과를 확인할 수 없습니다.'
+            : '네트워크 연결을 확인한 뒤 다시 시도해 주세요.'
+      } finally {
+        discoveryBusy.value = false
+        if (discoveryState.value === 'error' || discoveryState.value === 'empty') {
+          await nextTick()
+          discoveryRetryButton.value?.focus()
+        }
+      }
+    }
+
+    function requestOreumSelection(next: Oreum) {
+      if (oreum.value?.id === next.id) return
+      if (hasInProgressCertification()) {
+        pendingOreum.value = next
+        oreumSwitchOpen.value = true
+        return
+      }
+      void applySelectedOreum(next, { resetProgress: false })
+    }
+
+    function cancelOreumSwitch() {
+      oreumSwitchOpen.value = false
+      pendingOreum.value = null
+    }
+
+    async function confirmOreumSwitch() {
+      const next = pendingOreum.value
+      oreumSwitchOpen.value = false
+      pendingOreum.value = null
+      if (!next) return
+      await applySelectedOreum(next, { resetProgress: true })
     }
 
     async function loadSelectedOreumMap() {
@@ -953,7 +1065,7 @@ const App = {
       await syncNavigationFromUrl()
     }
 
-    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, cameraInput, photoSection, photoHeading, primaryActionButton, receiptHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, resultAnnouncement, stepOneState, stepTwoState, ctaLabel, canStartCertification, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, integrationsResolved, profile, profileResolved, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, receiptRefreshBusy, retryReceiptStatus, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, recordAction, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton }
+    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, discoveryQuery, discoveryItems, discoveryState, discoveryMessage, discoveryBusy, discoveryRetryButton, searchOreums, requestOreumSelection, oreumSwitchOpen, cancelOreumSwitch, confirmOreumSwitch, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, cameraInput, photoSection, photoHeading, primaryActionButton, receiptHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, resultAnnouncement, stepOneState, stepTwoState, ctaLabel, canStartCertification, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, integrationsResolved, profile, profileResolved, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, receiptRefreshBusy, retryReceiptStatus, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, recordAction, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton }
   },
   template: `
     <main class="app">
@@ -980,6 +1092,17 @@ const App = {
             <p class="permission-modal__note">기기마다 메뉴 이름은 조금 다를 수 있어요. 위치는 인증 판정에만 사용됩니다.</p>
             <button type="button" @click="locationPermissionDenied = false; measure()">설정 후 다시 시도하기</button>
           </template>
+        </section>
+      </div>
+      <div v-if="oreumSwitchOpen" class="permission-modal" role="dialog" aria-modal="true" aria-labelledby="oreum-switch-title">
+        <div class="permission-modal__backdrop" @click="cancelOreumSwitch"></div>
+        <section class="permission-modal__panel" @keydown.esc="cancelOreumSwitch">
+          <h2 id="oreum-switch-title">오름 변경 확인</h2>
+          <p class="permission-modal__summary">다른 오름을 선택하면 현재 위치·사진 진행 상태가 초기화됩니다.</p>
+          <div class="oreum-switch-actions">
+            <button type="button" @click="cancelOreumSwitch">변경 취소</button>
+            <button type="button" class="oreum-switch-actions__confirm" @click="confirmOreumSwitch">오름 변경하고 초기화</button>
+          </div>
         </section>
       </div>
       <section class="hero-frame">
@@ -1009,7 +1132,7 @@ const App = {
           <aside class="oreum-record">
             <small>선택한 오름</small><span v-if="oreum?.synthetic" class="synthetic-chip">가상 오름</span><h1>{{ oreum?.name }}</h1><b>{{ oreum?.synthetic ? '가상 설정 고도 ' : '해발 ' }}{{ oreum?.altitudeMeters }}m</b>
             <em>{{ oreum?.difficulty }}</em><p>{{ oreum?.summary }}</p>
-            <hr><dl><div><dt>▲</dt><dd>{{ oreum?.synthetic ? '가상 설정 지역 · ' : '' }}{{ oreum?.region }}</dd></div><div><dt>●</dt><dd>실제 인증 지점 정보 미제공</dd></div><div><dt>▤</dt><dd>실제 소요 시간 정보 미제공</dd></div></dl>
+            <hr><dl><div><dt>▲</dt><dd>{{ oreum?.synthetic ? '가상 설정 지역 · ' : '' }}{{ oreum?.region }}</dd></div><div><dt>●</dt><dd>{{ mapLocation ? (mapLocation.label + ' · 인증 반경 ' + mapLocation.radiusMeters + 'm') : '실제 인증 지점 정보 미제공' }}</dd></div><div><dt>▤</dt><dd>실제 소요 시간 정보 미제공</dd></div></dl>
           </aside>
           <section class="result"><span class="info" aria-hidden="true">i</span><div class="result-visual" aria-hidden="true"><b>{{ measured ? '데모 위치 판정 결과' : '데모 위치 판정을 시작해\u00a0주세요.' }}</b><p>{{ status }}</p></div><strong class="result-visual" aria-hidden="true">{{ resultBadge }}<small v-if="!measured">아직 측정 전</small></strong><p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ resultAnnouncement }}</p></section>
           <a v-if="profileResolved && !profile && integrations?.kakao.oauthEnabled" class="primary-action primary-action--link" href="/api/v1/auth/kakao">카카오 로그인하고 인증 시작</a>
@@ -1027,6 +1150,36 @@ const App = {
           <button v-if="mapStatus || mapLoading" type="button" class="map-retry" @click="retryMap">{{ mapLoading ? '지도 불러오는 중…' : '지도 다시 불러오기' }}</button>
         </section>
         <section class="steps steps--two" aria-labelledby="progress-title"><div class="steps-heading"><h2 id="progress-title">인증 진행 상황</h2><p>데모 GPS 판정 후 사진을 제출하면 합성 데이터 기록이 생성돼요.</p></div><div class="step-line" aria-hidden="true"><i></i></div><ol class="step-items" aria-labelledby="progress-title"><li :aria-current="!measured ? 'step' : undefined"><article :class="{ active: measured }"><b class="step-number" aria-hidden="true">1</b><span class="step-icon" aria-hidden="true">⌾</span><strong>GPS 위치 확인</strong><em>{{ stepOneState }}</em></article></li><li :aria-current="measured && !submitted ? 'step' : undefined"><article :class="{ active: measured }"><b class="step-number" aria-hidden="true">2</b><span class="step-icon" aria-hidden="true">▣</span><strong>현장 사진 제출</strong><em>{{ stepTwoState }}</em></article></li></ol></section>
+        <section class="oreum-discovery" aria-labelledby="oreum-search-heading">
+          <form class="oreum-discovery__form" @submit.prevent="searchOreums">
+            <h2 id="oreum-search-heading" class="oreum-discovery__label">오름 찾기</h2>
+            <label class="sr-only" for="oreum-search">오름 검색</label>
+            <div class="oreum-discovery__controls">
+              <input id="oreum-search" v-model="discoveryQuery" type="search" name="oreum-search" autocomplete="off" placeholder="이름 또는 요약으로 검색" :disabled="discoveryBusy">
+              <button type="submit" :disabled="discoveryBusy" :aria-busy="discoveryBusy">{{ discoveryBusy ? '검색 중…' : '오름 검색' }}</button>
+            </div>
+          </form>
+          <p v-if="discoveryState === 'loading'" class="oreum-discovery__status" role="status" aria-live="polite" aria-busy="true">오름 검색 중…</p>
+          <div v-else-if="discoveryState === 'error'" class="oreum-discovery__status oreum-discovery__status--error" role="alert">
+            <p><strong>오름 검색에 실패했어요</strong></p>
+            <p>{{ discoveryMessage }}</p>
+            <button ref="discoveryRetryButton" type="button" :disabled="discoveryBusy" @click="searchOreums">검색 다시 시도</button>
+          </div>
+          <div v-else-if="discoveryState === 'empty'" class="oreum-discovery__status" role="status">
+            <p>검색 결과가 없어요</p>
+            <button ref="discoveryRetryButton" type="button" :disabled="discoveryBusy" @click="searchOreums">검색 다시 시도</button>
+          </div>
+          <ul v-else-if="discoveryState === 'results'" class="oreum-discovery__results" role="list" aria-label="오름 검색 결과">
+            <li v-for="item in discoveryItems" :key="item.id">
+              <button type="button" class="oreum-discovery__item" :aria-current="oreum?.id === item.id ? 'true' : undefined" @click="requestOreumSelection(item)">
+                <strong>{{ item.name }}</strong>
+                <span v-if="item.synthetic" class="synthetic-chip">가상 오름</span>
+                <em>{{ item.region }} · {{ item.difficulty }}</em>
+                <small>{{ item.summary }}</small>
+              </button>
+            </li>
+          </ul>
+        </section>
         <section v-if="receiptVisible" class="receipt" aria-labelledby="receipt-title">
           <div class="receipt-heading"><h2 id="receipt-title" ref="receiptHeading" tabindex="-1">인증 접수</h2><p>합성 데이터 데모 기록이며 실제 방문 증명이 아닙니다.</p></div>
           <dl>
