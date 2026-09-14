@@ -861,7 +861,7 @@ const App = {
             ? '위치 측정 시간이 초과되었습니다. 신호가 좋은 곳에서 다시 시도해 주세요.'
             : '위치를 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.'
       } finally {
-        busy.value = false
+        if (generation === sessionGeneration) busy.value = false
         if (shouldFocusPhotos && generation === sessionGeneration) await focusSection(() => photoSection.value, () => photoHeading.value)
       }
     }

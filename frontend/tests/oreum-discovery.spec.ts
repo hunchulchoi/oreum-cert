@@ -279,16 +279,20 @@ test('ignores delayed A GPS and detail responses after switching to B', async ({
   }))
   await mockSearchList(page, [OREUM_A, OREUM_B])
 
-  let releaseChallenge!: () => void
-  const challengeGate = new Promise<void>(resolve => { releaseChallenge = resolve })
-  const challengeUrls: string[] = []
+  let releaseAChallenge!: () => void
+  const aChallengeGate = new Promise<void>(resolve => { releaseAChallenge = resolve })
+  let releaseBChallenge!: () => void
+  const bChallengeGate = new Promise<void>(resolve => { releaseBChallenge = resolve })
+  let aChallengeCount = 0
+  let bChallengeCount = 0
   await page.route(`**/api/v1/oreums/${OREUM_A.id}/location-challenges`, async route => {
-    challengeUrls.push(route.request().url())
-    await challengeGate
+    aChallengeCount += 1
+    await aChallengeGate
     return route.fulfill({ json: { id: 'challenge-a-late', nonce: 'nonce-a-late' } })
   })
-  await page.route(`**/api/v1/oreums/${OREUM_B.id}/location-challenges`, route => {
-    challengeUrls.push(route.request().url())
+  await page.route(`**/api/v1/oreums/${OREUM_B.id}/location-challenges`, async route => {
+    bChallengeCount += 1
+    await bChallengeGate
     return route.fulfill({ json: { id: 'challenge-b', nonce: 'nonce-b' } })
   })
   await page.addInitScript(() => {
@@ -316,7 +320,8 @@ test('ignores delayed A GPS and detail responses after switching to B', async ({
 
   await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
-  await expect(page.getByRole('button', { name: /GPS 위치 측정 중/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /GPS 위치 측정 중/ })).toBeDisabled()
+  await expect.poll(() => aChallengeCount).toBe(1)
 
   await page.getByRole('searchbox', { name: '오름 검색' }).fill('검수')
   await page.getByRole('button', { name: '오름 검색' }).click()
@@ -325,20 +330,32 @@ test('ignores delayed A GPS and detail responses after switching to B', async ({
 
   await expect(page.getByRole('heading', { name: OREUM_B.name })).toBeVisible()
   await expect(page.locator('.oreum-record dd', { hasText: '서부 가상 정상 · 인증 반경 80m' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /GPS 위치 확인 시작/ })).toBeVisible()
+  const startB = page.getByRole('button', { name: /GPS 위치 확인 시작/ })
+  await expect(startB).toBeVisible()
+  await expect(startB).toBeEnabled()
+
+  await startB.click()
+  await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
+  const measuringB = page.getByRole('button', { name: /GPS 위치 측정 중/ })
+  await expect(measuringB).toBeVisible()
+  await expect(measuringB).toBeDisabled()
+  await expect.poll(() => bChallengeCount).toBe(1)
+  expect(decisionCount).toBe(0)
 
   releaseADetail()
-  releaseChallenge()
-  await page.waitForTimeout(200)
-
+  releaseAChallenge()
+  await expect.poll(() => aChallengeCount).toBe(1)
   await expect(page.getByRole('heading', { name: OREUM_B.name })).toBeVisible()
   await expect(page.locator('.oreum-record dd', { hasText: '서부 가상 정상 · 인증 반경 80m' })).toBeVisible()
   await expect(page.getByText('지연된 A 정상')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /GPS 위치 측정 중/ })).toBeDisabled()
   await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toHaveCount(0)
+  expect(bChallengeCount).toBe(1)
   expect(decisionCount).toBe(0)
 
-  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
-  await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
-  await expect.poll(() => challengeUrls.filter(url => url.includes(`/oreums/${OREUM_B.id}/`)).length).toBeGreaterThan(0)
+  releaseBChallenge()
+  await expect.poll(() => decisionCount).toBe(1)
   await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeVisible()
+  expect(aChallengeCount).toBe(1)
+  expect(bChallengeCount).toBe(1)
 })
