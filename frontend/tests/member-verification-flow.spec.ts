@@ -212,7 +212,7 @@ test('keeps only the receipt id when server status refresh fails', async ({ page
   await expect(page.getByRole('button', { name: '인증 기록 보기' })).toHaveCount(0)
   await page.getByRole('button', { name: '검토 상태 다시 불러오기' }).click()
   await expect(page.getByTestId('review-status')).toHaveText('검토 대기')
-  await expect(page.getByRole('button', { name: '인증 기록 보기' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '인증 기록 보기' })).toBeFocused()
 })
 
 test('does not replace a new receipt with an older record for the same oreum', async ({ page }) => {

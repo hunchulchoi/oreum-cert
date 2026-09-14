@@ -130,6 +130,56 @@ test('turns a verification-history 401 into session recovery', async ({ page }) 
   await expect(page.getByRole('link', { name: '카카오 로그인하고 인증 시작' })).toBeVisible()
 })
 
+test('keeps login as the only action when post-upload history refresh returns 401', async ({ page }) => {
+  await stubBase(page, 200)
+  await stubQualifiedLocation(page)
+  let created = false
+  await page.unroute('**/api/v1/me/verifications')
+  await page.route('**/api/v1/me/verifications', route => created ? route.fulfill({ status: 401 }) : route.fulfill({ json: [] }))
+  await page.route('**/api/v1/oreums/oreum-1/verifications', route => {
+    created = true
+    return route.fulfill({ json: { verificationId: 'verification-1', status: 'UPLOADED' } })
+  })
+  await page.route('**/api/v1/verifications/verification-1/photos', route => route.fulfill({ status: 201, json: { uploadedCount: 1 } }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'GPS 위치 확인 시작' }).click()
+  await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeFocused()
+  await page.locator('#photos').setInputFiles({ name: 'proof.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('photo') })
+  await page.getByRole('button', { name: '사진 제출' }).click()
+
+  await expect(page.getByRole('link', { name: '카카오 로그인하고 인증 시작' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /인증 기록 보기|검토 상태 다시 불러오기/ })).toHaveCount(0)
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('oreum.auth-resume') ?? '{}'))).toEqual({ step: 'PHOTO', verificationId: 'verification-1' })
+})
+
+test('keeps login as the only action when receipt retry returns 401', async ({ page }) => {
+  await stubBase(page, 200)
+  await stubQualifiedLocation(page)
+  let created = false
+  let refreshes = 0
+  await page.unroute('**/api/v1/me/verifications')
+  await page.route('**/api/v1/me/verifications', route => {
+    if (!created) return route.fulfill({ json: [] })
+    refreshes += 1
+    return refreshes === 1 ? route.fulfill({ status: 503 }) : route.fulfill({ status: 401 })
+  })
+  await page.route('**/api/v1/oreums/oreum-1/verifications', route => {
+    created = true
+    return route.fulfill({ json: { verificationId: 'verification-1', status: 'UPLOADED' } })
+  })
+  await page.route('**/api/v1/verifications/verification-1/photos', route => route.fulfill({ status: 201, json: { uploadedCount: 1 } }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'GPS 위치 확인 시작' }).click()
+  await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeFocused()
+  await page.locator('#photos').setInputFiles({ name: 'proof.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('photo') })
+  await page.getByRole('button', { name: '사진 제출' }).click()
+  await page.getByRole('button', { name: '검토 상태 다시 불러오기' }).click()
+
+  await expect(page.getByRole('link', { name: '카카오 로그인하고 인증 시작' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /인증 기록 보기|검토 상태 다시 불러오기/ })).toHaveCount(0)
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('oreum.auth-resume') ?? '{}'))).toEqual({ step: 'PHOTO', verificationId: 'verification-1' })
+})
+
 test('preserves an existing photo resume id when callback history validation returns 401', async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem('oreum.auth-resume', JSON.stringify({ step: 'PHOTO', verificationId: 'verification-1' }))

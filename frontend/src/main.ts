@@ -154,6 +154,7 @@ const App = {
     const navigationStatus = ref('')
     const certificationNavigationButton = ref<HTMLButtonElement | null>(null)
     const recordCloseButton = ref<HTMLButtonElement | null>(null)
+    const recordAction = ref<HTMLButtonElement | null>(null)
     const recordTrigger = ref<HTMLElement | null>(null)
     const locationPermissionPreflight = ref(false)
     const locationPermissionDenied = ref(false)
@@ -163,6 +164,8 @@ const App = {
     const locationTrigger = ref<HTMLElement | null>(null)
     const integrations = ref<IntegrationSettings | null>(null)
     const profile = ref<Profile | null>(null)
+    const integrationsResolved = ref(false)
+    const profileResolved = ref(false)
     const initialUrl = new URL(window.location.href)
     const loginResult = initialUrl.searchParams.get('login')
     const authNotice = ref(loginResult === 'cancelled'
@@ -193,6 +196,8 @@ const App = {
     const resultBadge = computed(() => !measured.value ? '—' : verdict.value === 'QUALIFIED' ? '완료' : '검토 필요')
     const stepOneState = computed(() => !measured.value ? '진행 전' : verdict.value === 'QUALIFIED' ? '확인 완료' : '검토 필요')
     const ctaLabel = computed(() => busy.value ? 'GPS 위치 측정 중…' : permissionCheckBusy.value ? '위치 권한 확인 중…' : measured.value ? '현장 사진 선택하기' : 'GPS 위치 확인 시작')
+    const canStartCertification = computed(() => Boolean(profile.value)
+      || (profileResolved.value && integrationsResolved.value && integrations.value?.kakao.oauthEnabled === false))
     const receiptVisible = computed(() => submitted.value && verificationId.value !== null)
     const reviewStatusLabel = computed(() => receiptStatusUnavailable.value
       ? '상태를 불러오지 못함'
@@ -220,9 +225,11 @@ const App = {
       const integrationRequest = fetch('/api/v1/public/integrations')
         .then(async response => { if (response.ok) integrations.value = await response.json() })
         .catch(() => undefined)
+        .finally(() => { integrationsResolved.value = true })
       const profileRequest = fetch('/api/v1/me/profile')
         .then(async response => response.ok ? await response.json() as Profile : null)
         .catch(() => null)
+        .finally(() => { profileResolved.value = true })
 
       const loadedProfile = await profileRequest
       try {
@@ -515,6 +522,10 @@ const App = {
         if (generation !== sessionGeneration) return
         receiptStatusUnavailable.value = refreshed === null
         if (!refreshed) status.value = '검토 상태를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
+        else {
+          await nextTick()
+          recordAction.value?.focus()
+        }
       } catch (error) {
         if (generation !== sessionGeneration) return
         if (error instanceof Error && error.message === 'session expired') showSessionExpired()
@@ -925,7 +936,7 @@ const App = {
       await syncNavigationFromUrl()
     }
 
-    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, cameraInput, photoSection, photoHeading, primaryActionButton, receiptHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, profile, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, receiptRefreshBusy, retryReceiptStatus, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton }
+    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, cameraInput, photoSection, photoHeading, primaryActionButton, receiptHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, canStartCertification, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, integrationsResolved, profile, profileResolved, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, receiptRefreshBusy, retryReceiptStatus, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, recordAction, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton }
   },
   template: `
     <main class="app">
@@ -959,11 +970,11 @@ const App = {
           <div><strong>OREUM CERT</strong><p>오름을 걷는, 또 하나의 기록</p></div>
           <div class="demo">
             <template v-if="profile"><span class="member-name">{{ profile.displayName || profile.userRef }} 님</span><button class="logout" type="button" :disabled="logoutBusy" @click="logout">{{ logoutBusy ? '로그아웃 중…' : '로그아웃' }}</button><span v-if="logoutStatus" class="logout-status" role="status">{{ logoutStatus }}</span></template>
-            <a v-else-if="integrations?.kakao.oauthEnabled" class="kakao-login" href="/api/v1/auth/kakao">카카오로 시작하기</a>
-            <template v-else><b>MVP DEMO</b><span>지금은, 가볍게 경험해보세요.</span></template>
+            <a v-else-if="profileResolved && integrations?.kakao.oauthEnabled" class="kakao-login" href="/api/v1/auth/kakao">카카오로 시작하기</a>
+            <template v-else-if="profileResolved && integrationsResolved && integrations?.kakao.oauthEnabled === false"><b>MVP DEMO</b><span>지금은, 가볍게 경험해보세요.</span></template>
           </div>
         </header>
-        <section v-if="authNotice" class="auth-notice" role="status"><p>{{ authNotice }}</p><a v-if="!profile && integrations?.kakao.oauthEnabled" href="/api/v1/auth/kakao">카카오 로그인 다시 시작</a></section>
+        <section v-if="authNotice" class="auth-notice" role="status"><p>{{ authNotice }}</p><a v-if="profileResolved && !profile && integrations?.kakao.oauthEnabled" href="/api/v1/auth/kakao">카카오 로그인 다시 시작</a></section>
         <section v-if="oreumLoadState === 'loading'" class="oreum-state" role="status" aria-live="polite" aria-busy="true" aria-label="오름 정보를 불러오는 중">
           <div class="oreum-state__skeleton" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
           <p>오름 정보를 불러오는 중…</p>
@@ -1003,11 +1014,11 @@ const App = {
             <div><dt>검토 상태</dt><dd data-testid="review-status">{{ reviewStatusLabel }}</dd></div>
             <div v-if="activeVerification?.reason"><dt>사유</dt><dd data-testid="review-reason">{{ activeVerification.reason }}</dd></div>
           </dl>
-          <button v-if="activeVerification" type="button" class="record-action" @click="openRecordView">인증 기록 보기</button>
-          <button v-else type="button" class="record-action" :disabled="receiptRefreshBusy" :aria-busy="receiptRefreshBusy" @click="retryReceiptStatus">{{ receiptRefreshBusy ? '검토 상태 불러오는 중…' : '검토 상태 다시 불러오기' }}</button>
+          <button v-if="profile && activeVerification" ref="recordAction" type="button" class="record-action" @click="openRecordView">인증 기록 보기</button>
+          <button v-else-if="profile" type="button" class="record-action" :disabled="receiptRefreshBusy" :aria-busy="receiptRefreshBusy" @click="retryReceiptStatus">{{ receiptRefreshBusy ? '검토 상태 불러오는 중…' : '검토 상태 다시 불러오기' }}</button>
         </section>
-        <a v-if="!profile && integrations?.kakao.oauthEnabled" class="primary-action primary-action--link" href="/api/v1/auth/kakao">카카오 로그인하고 인증 시작</a>
-        <button v-else-if="!submitted && (!measured || photos.length === 0)" ref="primaryActionButton" class="primary-action" @click="primaryAction" :disabled="busy || permissionCheckBusy || !oreum" :aria-busy="busy || permissionCheckBusy">{{ ctaLabel }}</button>
+        <a v-if="profileResolved && !profile && integrations?.kakao.oauthEnabled" class="primary-action primary-action--link" href="/api/v1/auth/kakao">카카오 로그인하고 인증 시작</a>
+        <button v-else-if="canStartCertification && !submitted && (!measured || photos.length === 0)" ref="primaryActionButton" class="primary-action" @click="primaryAction" :disabled="busy || permissionCheckBusy || !oreum" :aria-busy="busy || permissionCheckBusy">{{ ctaLabel }}</button>
         <p class="privacy">▣ 이용자의 위치와 촬영한 사진은 오름 인증 목적으로만 사용되며, 안전하게 보호됩니다.</p>
         </template>
         <p v-if="navigationStatus" class="navigation-status" role="status">{{ navigationStatus }}</p>

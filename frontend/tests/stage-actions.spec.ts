@@ -55,6 +55,54 @@ test('the logged-out primary action names the Kakao login behavior', async ({ pa
   await expect(page.getByRole('button', { name: /GPS 위치 확인/ })).toHaveCount(0)
 })
 
+test('does not expose an anonymous action until profile and integration settings resolve', async ({ page }) => {
+  let finishProfile!: () => Promise<void>
+  let finishIntegrations!: () => Promise<void>
+  await page.route('**/api/v1/me/profile', route => new Promise<void>(resolve => {
+    finishProfile = async () => { await route.fulfill({ status: 401 }); resolve() }
+  }))
+  await page.route('**/api/v1/public/integrations', route => new Promise<void>(resolve => {
+    finishIntegrations = async () => { await route.fulfill({
+      json: { kakao: { oauthEnabled: true, maps: { enabled: false, javascriptKey: null } } },
+    }); resolve() }
+  }))
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [OREUM] } }))
+  await page.goto('/')
+
+  await expect(page.getByRole('heading', { name: '검수오름' })).toBeVisible()
+  await expect(page.locator('.primary-action')).toHaveCount(0)
+  await expect(page.getByText('MVP DEMO')).toHaveCount(0)
+  await finishProfile()
+  await expect(page.locator('.primary-action')).toHaveCount(0)
+  await finishIntegrations()
+  await expect(page.getByRole('link', { name: '카카오 로그인하고 인증 시작' })).toBeVisible()
+})
+
+test('allows a confirmed member to start GPS while integration settings are pending', async ({ page }) => {
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '검수회원' } }))
+  await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: [] }))
+  let finishIntegrations!: () => Promise<void>
+  await page.route('**/api/v1/public/integrations', route => new Promise<void>(resolve => {
+    finishIntegrations = async () => { await route.fulfill({ status: 503 }); resolve() }
+  }))
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [OREUM] } }))
+  await page.goto('/')
+
+  await expect(page.getByRole('button', { name: 'GPS 위치 확인 시작' })).toBeEnabled()
+  await finishIntegrations()
+})
+
+test('does not mistake failed integration settings for anonymous demo mode', async ({ page }) => {
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401 }))
+  await page.route('**/api/v1/public/integrations', route => route.fulfill({ status: 503 }))
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [OREUM] } }))
+  await page.goto('/')
+
+  await expect(page.getByRole('heading', { name: '검수오름' })).toBeVisible()
+  await expect(page.locator('.primary-action')).toHaveCount(0)
+  await expect(page.getByText('MVP DEMO')).toHaveCount(0)
+})
+
 test('the ready stage exposes one accurately named GPS trigger', async ({ page }) => {
   await mockBase(page)
   await page.addInitScript(() => {
@@ -135,18 +183,22 @@ for (const verdict of ['QUALIFIED', 'REVIEW_REQUIRED'] as const) {
 
 test('successful photo submission exposes an explicit record action that opens the record', async ({ page }) => {
   await mockBase(page)
+  await page.unroute('**/api/v1/me/profile')
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '검수회원' } }))
   await mockLocation(page, 'QUALIFIED')
-  await page.route('**/api/v1/oreums/oreum-1/verifications', route => route.fulfill({
-    json: { verificationId: 'verification-1', status: 'UPLOADED' },
-  }))
+  let created = false
+  await page.route('**/api/v1/oreums/oreum-1/verifications', route => {
+    created = true
+    return route.fulfill({ json: { verificationId: 'verification-1', status: 'UPLOADED' } })
+  })
   await page.route('**/api/v1/verifications/verification-1/photos', route => route.fulfill({ status: 201, json: { uploadedCount: 1 } }))
   await page.unroute('**/api/v1/me/verifications')
-  await page.route('**/api/v1/me/verifications', async (route: Route) => route.fulfill({ json: [{
+  await page.route('**/api/v1/me/verifications', async (route: Route) => route.fulfill({ json: created ? [{
       verificationId: 'verification-1', oreumId: 'oreum-1', status: 'REVIEW_PENDING', reason: null,
       updatedAt: '2026-09-14T08:00:00Z',
       location: { verdict: 'QUALIFIED', distanceBucketMeters: 20 },
       album: { photos: [{ photoId: 'photo-1', cover: true, contentType: 'image/jpeg' }] },
-    }] }))
+    }] : [] }))
   await page.goto('/')
   await completeLocation(page)
   await page.locator('#photos').setInputFiles({ name: 'proof.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('photo') })
