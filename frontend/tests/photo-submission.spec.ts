@@ -52,10 +52,9 @@ test('a successful submission completes and cannot create another verification',
   await reachPhotoStep(page)
 
   await page.getByRole('button', { name: '사진 제출하기' }).click()
-  await expect(page.getByText('사진을 비공개로 저장했습니다. 검토 대기 상태로 처리됩니다.')).toBeVisible()
-  const submit = page.getByRole('button', { name: '사진 제출 완료' })
-  await expect(submit).toBeDisabled()
-  await expect(page.locator('#photos')).toBeDisabled()
+  await expect(page.getByTestId('receipt-id')).toHaveText('verification-1')
+  await expect(page.getByTestId('review-status')).toHaveText('상태를 불러오지 못함')
+  await expect(page.locator('#photos')).toBeHidden()
 
   expect(creations).toBe(1)
   expect(uploads).toBe(1)
@@ -78,7 +77,8 @@ test('an upload failure retries against the same verification instead of creatin
   await expect(page.getByText('사진을 제출하지 못했습니다. 형식·용량을 확인한 뒤 다시 시도해 주세요.')).toBeVisible()
 
   await page.getByRole('button', { name: '사진 제출하기' }).click()
-  await expect(page.getByText('사진을 비공개로 저장했습니다. 검토 대기 상태로 처리됩니다.')).toBeVisible()
+  await expect(page.getByTestId('receipt-id')).toHaveText('verification-1')
+  await expect(page.getByTestId('review-status')).toHaveText('상태를 불러오지 못함')
 
   expect(creations).toBe(1)
   expect(uploads).toBe(2)
@@ -101,7 +101,8 @@ test('rapid repeated clicks issue a single creation request', async ({ page }) =
   const submit = page.locator('.photo-submit button')
   await submit.dispatchEvent('click')
   await submit.dispatchEvent('click')
-  await expect(page.getByText('사진을 비공개로 저장했습니다. 검토 대기 상태로 처리됩니다.')).toBeVisible()
+  await expect(page.getByTestId('receipt-id')).toHaveText('verification-1')
+  await expect(page.getByTestId('review-status')).toHaveText('상태를 불러오지 못함')
 
   expect(creations).toBe(1)
   expect(uploads).toBe(1)
