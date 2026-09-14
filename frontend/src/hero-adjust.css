@@ -78,3 +78,99 @@
     margin-top: 24px;
   }
 }
+
+.oreum-state {
+  min-height: 420px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  margin-bottom: 24px;
+  padding: 32px;
+  border: 1px solid #3f484a;
+  border-radius: 20px;
+  background: rgba(25, 30, 31, .92);
+  text-align: center;
+}
+
+.oreum-state > p {
+  margin: 0;
+  color: #c7cccc;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+
+.oreum-state__skeleton {
+  width: min(100%, 520px);
+  display: grid;
+  gap: 14px;
+}
+
+.oreum-state__skeleton i {
+  height: 18px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #333b3d;
+}
+
+.oreum-state__skeleton i::after {
+  display: block;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .13), transparent);
+  content: '';
+  animation: oreum-skeleton 1.2s ease-in-out infinite;
+}
+
+.oreum-state__skeleton i:nth-child(1) { width: 34%; height: 32px; }
+.oreum-state__skeleton i:nth-child(2) { width: 52%; }
+.oreum-state__skeleton i:nth-child(3) { width: 86%; }
+.oreum-state__skeleton i:nth-child(4) { width: 68%; }
+
+.oreum-state--message > span {
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #687274;
+  border-radius: 50%;
+  color: #f6aa36;
+  font-size: 25px;
+  font-weight: 800;
+}
+
+.oreum-state--message h1 {
+  margin: 0;
+  font-size: 25px;
+  letter-spacing: -.03em;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
+.oreum-state--message button {
+  min-height: 44px;
+  border: 1px solid #f87828;
+  border-radius: 999px;
+  padding: 10px 20px;
+  background: #f87828;
+  color: #181b1c;
+  font-size: 14px;
+  font-weight: 800;
+  transition: transform .2s ease, background-color .2s ease;
+}
+
+.oreum-state--message button:hover { background: #ff914f; transform: translateY(-1px); }
+.oreum-state--message button:active { transform: scale(.98); }
+.oreum-state--message button:focus-visible { outline: 3px solid #f3f3f3; outline-offset: 3px; }
+.oreum-state--message button:disabled { opacity: .6; cursor: wait; }
+
+@keyframes oreum-skeleton { from { transform: translateX(-100%); } to { transform: translateX(240%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .oreum-state__skeleton i::after { animation: none; }
+}
+
+@media (max-width: 599px) {
+  .oreum-state { min-height: 360px; padding: 24px 18px; border-radius: 14px; }
+  .oreum-state--message h1 { font-size: 21px; }
+}

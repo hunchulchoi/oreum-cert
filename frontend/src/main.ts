@@ -29,6 +29,26 @@ const AUTHENTICATED_SESSION_MARKER = 'oreum.authenticated-session'
 const SELECTED_OREUM_MARKER = 'oreum.selected-id'
 const AUTH_RESUME_MARKER = 'oreum.auth-resume'
 type AuthResume = { step: 'LOCATION' | 'PHOTO'; verificationId?: string }
+type OreumLoadState = 'loading' | 'empty' | 'error' | 'ready'
+type OreumLoadErrorKind = 'server' | 'network' | 'invalid'
+
+class OreumLoadError extends Error {
+  constructor(readonly kind: OreumLoadErrorKind) {
+    super(kind)
+  }
+}
+
+function isOreum(value: unknown): value is Oreum {
+  if (typeof value !== 'object' || value === null) return false
+  const candidate = value as Record<string, unknown>
+  return typeof candidate.id === 'string'
+    && typeof candidate.name === 'string'
+    && typeof candidate.region === 'string'
+    && typeof candidate.difficulty === 'string'
+    && typeof candidate.summary === 'string'
+    && typeof candidate.altitudeMeters === 'number'
+    && Number.isFinite(candidate.altitudeMeters)
+}
 
 type KakaoMaps = {
   load(callback: () => void): void
@@ -108,6 +128,9 @@ function hasSubmittedEvidence(record: MyVerification) {
 const App = {
   setup() {
     const oreum = ref<Oreum | null>(null)
+    const oreumLoadState = ref<OreumLoadState>('loading')
+    const oreumLoadMessage = ref('')
+    const oreumRetryBusy = ref(false)
     const status = ref('중앙의 목표 지점으로 이동하면 인증할 수 있어요.')
     const busy = ref(false)
     const measured = ref(false)
@@ -179,26 +202,20 @@ const App = {
         initialUrl.searchParams.delete('login')
         history.replaceState({}, '', `${initialUrl.pathname}${initialUrl.search}${initialUrl.hash}`)
       }
+      const oreumRequest = refreshInitialOreum(false)
+      const integrationRequest = fetch('/api/v1/public/integrations')
+        .then(async response => { if (response.ok) integrations.value = await response.json() })
+        .catch(() => undefined)
+      const profileRequest = fetch('/api/v1/me/profile')
+        .then(async response => response.ok ? await response.json() as Profile : null)
+        .catch(() => null)
+
+      const loadedProfile = await profileRequest
       try {
-        const [response, integrationResponse, profileResponse] = await Promise.all([
-          loadInitialOreum(),
-          fetch('/api/v1/public/integrations'),
-          fetch('/api/v1/me/profile'),
-        ])
-        oreum.value = response
-        if (oreum.value) {
-          try { sessionStorage.setItem(SELECTED_OREUM_MARKER, oreum.value.id) } catch { /* Storage can be unavailable in private contexts. */ }
-        }
-        if (integrationResponse.ok) integrations.value = await integrationResponse.json()
-        if (profileResponse.ok) {
-          profile.value = await profileResponse.json()
+        if (loadedProfile) {
+          profile.value = loadedProfile
           try { sessionStorage.setItem(AUTHENTICATED_SESSION_MARKER, 'true') } catch { /* Storage can be unavailable in private contexts. */ }
           if (loginResult === 'kakao') authNotice.value = '카카오 로그인이 완료되었습니다.'
-          const historyLoaded = await restoreMemberVerifications()
-          if (profile.value && historyLoaded) resumeAfterAuthentication()
-          else if (profile.value && readAuthResume()) {
-            status.value = '이전 인증 진행 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.'
-          }
         } else if (loginResult === 'kakao') {
           clearAuthenticatedSessionMarker()
           authNotice.value = '카카오 로그인 후 세션을 확인하지 못했습니다. 다시 로그인해 주세요.'
@@ -209,9 +226,16 @@ const App = {
             if (sessionStorage.getItem(AUTHENTICATED_SESSION_MARKER) === 'true') showSessionExpired()
           } catch { /* Anonymous fallback remains available without storage. */ }
         }
-        await loadSelectedOreumMap()
+        await oreumRequest
+        if (profile.value && oreumLoadState.value === 'ready') {
+          const historyLoaded = await restoreMemberVerifications()
+          if (historyLoaded) resumeAfterAuthentication()
+          else if (readAuthResume()) status.value = '이전 인증 진행 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.'
+        }
+        await integrationRequest
+        if (oreumLoadState.value === 'ready') await loadSelectedOreumMap()
       } catch {
-        status.value = '오름 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
+        status.value = '사용자 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
       } finally {
         await syncNavigationFromUrl()
       }
@@ -227,16 +251,68 @@ const App = {
       if (selectedId) {
         try {
           const selectedResponse = await fetch(`/api/v1/oreums/${encodeURIComponent(selectedId)}`)
-          if (selectedResponse.ok) {
-            const detail = await selectedResponse.json() as { oreum?: Oreum }
-            if (detail.oreum) return detail.oreum
+          if (selectedResponse.status === 404 || selectedResponse.status === 410) {
+            try { sessionStorage.removeItem(SELECTED_OREUM_MARKER) } catch { /* Stale storage cleanup is best effort. */ }
+          } else if (!selectedResponse.ok) {
+            throw new OreumLoadError('server')
+          } else {
+            let detail: unknown
+            try { detail = await selectedResponse.json() } catch { throw new OreumLoadError('invalid') }
+            if (typeof detail !== 'object' || detail === null || !isOreum((detail as { oreum?: unknown }).oreum)) {
+              throw new OreumLoadError('invalid')
+            }
+            return (detail as { oreum: Oreum }).oreum
           }
-        } catch { /* Fall back to the featured oreum when a saved selection is stale. */ }
+        } catch (error) {
+          if (error instanceof OreumLoadError) throw error
+          throw new OreumLoadError('network')
+        }
       }
-      const response = await fetch('/api/v1/oreums?size=1')
-      if (!response.ok) throw new Error('oreum unavailable')
-      const data = await response.json() as { items?: Oreum[] }
-      return data.items?.[0] ?? null
+      let response: Response
+      try { response = await fetch('/api/v1/oreums?size=1') } catch { throw new OreumLoadError('network') }
+      if (!response.ok) throw new OreumLoadError('server')
+      let data: unknown
+      try { data = await response.json() } catch { throw new OreumLoadError('invalid') }
+      if (typeof data !== 'object' || data === null || !Array.isArray((data as { items?: unknown }).items)) {
+        throw new OreumLoadError('invalid')
+      }
+      const items = (data as { items: unknown[] }).items
+      if (!items.every(isOreum)) throw new OreumLoadError('invalid')
+      return items[0] ?? null
+    }
+
+    async function refreshInitialOreum(loadRelatedData = true) {
+      if (oreumRetryBusy.value) return
+      oreumRetryBusy.value = true
+      oreumLoadState.value = 'loading'
+      oreumLoadMessage.value = ''
+      oreum.value = null
+      mapLocation.value = null
+      mapReady.value = false
+      mapStatus.value = ''
+      try {
+        const loadedOreum = await loadInitialOreum()
+        if (!loadedOreum) {
+          oreumLoadState.value = 'empty'
+          return
+        }
+        oreum.value = loadedOreum
+        oreumLoadState.value = 'ready'
+        try { sessionStorage.setItem(SELECTED_OREUM_MARKER, loadedOreum.id) } catch { /* Storage can be unavailable in private contexts. */ }
+        if (loadRelatedData) {
+          if (profile.value) await restoreMemberVerifications()
+          await loadSelectedOreumMap()
+        }
+      } catch (error) {
+        oreumLoadState.value = 'error'
+        oreumLoadMessage.value = error instanceof OreumLoadError && error.kind === 'server'
+          ? '서버가 오름 정보를 응답하지 못했습니다.'
+          : error instanceof OreumLoadError && error.kind === 'invalid'
+            ? '받은 오름 정보를 확인할 수 없습니다.'
+            : '네트워크 연결을 확인한 뒤 다시 시도해 주세요.'
+      } finally {
+        oreumRetryBusy.value = false
+      }
     }
 
     function clearAuthenticatedSessionMarker() {
@@ -708,7 +784,7 @@ const App = {
       await syncNavigationFromUrl()
     }
 
-    return { oreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, verificationId, submitted, selectPhotos, submitPhotos, integrations, profile, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton }
+    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, refreshInitialOreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, verificationId, submitted, selectPhotos, submitPhotos, integrations, profile, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton }
   },
   template: `
     <main class="app">
@@ -747,15 +823,28 @@ const App = {
           </div>
         </header>
         <section v-if="authNotice" class="auth-notice" role="status"><p>{{ authNotice }}</p><a v-if="!profile && integrations?.kakao.oauthEnabled" href="/api/v1/auth/kakao">카카오 로그인 다시 시작</a></section>
+        <section v-if="oreumLoadState === 'loading'" class="oreum-state" role="status" aria-live="polite" aria-label="오름 정보를 불러오는 중">
+          <div class="oreum-state__skeleton" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <p>오름 정보를 불러오는 중…</p>
+        </section>
+        <section v-else-if="oreumLoadState === 'empty'" class="oreum-state oreum-state--message" role="status">
+          <span aria-hidden="true">△</span><h1>둘러볼 오름이 아직 없어요</h1><p>등록된 오름이 있는지 다시 찾아보세요.</p>
+          <button type="button" :disabled="oreumRetryBusy" @click="refreshInitialOreum">{{ oreumRetryBusy ? '찾는 중…' : '오름 다시 찾기' }}</button>
+        </section>
+        <section v-else-if="oreumLoadState === 'error'" class="oreum-state oreum-state--message" role="alert">
+          <span aria-hidden="true">!</span><h1>오름 정보를 불러오지 못했어요</h1><p>{{ oreumLoadMessage }}</p>
+          <button type="button" :disabled="oreumRetryBusy" @click="refreshInitialOreum">{{ oreumRetryBusy ? '불러오는 중…' : '오름 다시 불러오기' }}</button>
+        </section>
+        <template v-else-if="oreumLoadState === 'ready'">
         <section class="terrain">
           <aside class="oreum-record">
-            <small>선택한 오름</small><h1>{{ oreum?.name || '새별오름' }}</h1><b>해발 {{ oreum?.altitudeMeters || 519 }}m</b>
-            <em>{{ oreum?.difficulty || '쉬움' }}</em><p>{{ oreum?.summary || '넓은 능선과 탁 트인 조망이 매력적인 오름' }}</p>
-            <hr><dl><div><dt>▲</dt><dd>{{ oreum?.region || '제주특별자치도 애월읍' }}</dd></div><div><dt>●</dt><dd>인증 지점<br>정상 부근</dd></div><div><dt>▤</dt><dd>권장 소요 시간<br>약 1~2시간</dd></div></dl>
+            <small>선택한 오름</small><h1>{{ oreum?.name }}</h1><b>해발 {{ oreum?.altitudeMeters }}m</b>
+            <em>{{ oreum?.difficulty }}</em><p>{{ oreum?.summary }}</p>
+            <hr><dl><div><dt>▲</dt><dd>{{ oreum?.region }}</dd></div><div><dt>●</dt><dd>인증 지점 미제공</dd></div><div><dt>▤</dt><dd>소요 시간 미제공</dd></div></dl>
           </aside>
           <div class="dial" :class="{ done: verdict === 'QUALIFIED', review: verdict === 'REVIEW_REQUIRED' }" :aria-label="dialLabel">
             <span class="compass north">N</span><span class="compass west">W</span><span class="compass east">E</span><span class="compass south">S</span>
-            <div class="outer-ring"></div><div class="inner-ring"></div><div class="mountain">▲<small>{{ oreum?.name || '새별오름' }}<br>{{ oreum?.altitudeMeters || 519 }}m</small></div><div class="target"><i></i><b>{{ dialDistance }}</b></div><strong class="radius">{{ dialRadius }}<small>인증 기준</small></strong>
+            <div class="outer-ring"></div><div class="inner-ring"></div><div class="mountain">▲<small>{{ oreum?.name }}<br>{{ oreum?.altitudeMeters }}m</small></div><div class="target"><i></i><b>{{ dialDistance }}</b></div><strong class="radius">{{ dialRadius }}<small>인증 기준</small></strong>
           </div>
           <button class="position-chip" @click="openLocationPermissionPreflight" :disabled="submitted || busy || permissionCheckBusy || measured || !oreum">⌾ 내 위치</button>
         </section>
@@ -779,6 +868,7 @@ const App = {
         <a v-if="!profile && integrations?.kakao.oauthEnabled" class="primary-action primary-action--link" href="/api/v1/auth/kakao">카카오 로그인 후 인증하기 →</a>
         <button v-else class="primary-action" @click="primaryAction" :disabled="submitted || busy || permissionCheckBusy || verdict === 'QUALIFIED' || !oreum">{{ ctaLabel }}</button>
         <p class="privacy">▣ 이용자의 위치와 촬영한 사진은 오름 인증 목적으로만 사용되며, 안전하게 보호됩니다.</p>
+        </template>
         <p v-if="navigationStatus" class="navigation-status" role="status">{{ navigationStatus }}</p>
         <nav aria-label="주요 메뉴"><button ref="certificationNavigationButton" type="button" class="nav-item" :class="{ active: navigationSection === 'certification' }" :aria-current="navigationSection === 'certification' ? 'page' : undefined" @click="openCertificationView">⌂<span>오름 인증</span></button><button type="button" class="nav-item" :class="{ active: navigationSection === 'record' }" :aria-current="navigationSection === 'record' ? 'page' : undefined" @click="openRecordView">⌑<span>기록하기</span></button></nav>
       </section>
