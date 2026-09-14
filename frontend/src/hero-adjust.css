@@ -1,3 +1,80 @@
 @media (min-width: 600px) {
   .primary-action { margin-top: 76px; }
 }
+
+@media (max-width: 899px) {
+  .terrain {
+    display: grid;
+    height: auto;
+    gap: 18px;
+  }
+
+  .oreum-record {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    min-height: 0;
+  }
+
+  .oreum-record h1,
+  .mountain small {
+    overflow-wrap: anywhere;
+  }
+
+  .dial {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: min(100%, 400px);
+    height: auto;
+    aspect-ratio: 1;
+    margin: 0 auto;
+  }
+
+  .mountain {
+    top: 25%;
+    width: 50%;
+  }
+
+  .target {
+    top: 60%;
+  }
+
+  .radius {
+    top: 50%;
+  }
+
+  .position-chip {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: min(100%, 400px);
+    min-height: 48px;
+    justify-self: center;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 899px) {
+  .hero-frame {
+    min-height: 0;
+    padding-bottom: 213px;
+  }
+
+  .header {
+    height: 170px;
+    transform: none;
+  }
+
+  .oreum-record {
+    padding: 24px;
+  }
+
+  .oreum-record h1 {
+    font-size: 30px;
+  }
+
+  .primary-action {
+    margin-top: 24px;
+  }
+}

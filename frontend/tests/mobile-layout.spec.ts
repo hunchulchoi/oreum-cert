@@ -96,3 +96,78 @@ test('keeps denied-permission guidance scrollable in a short landscape viewport'
   await expect.poll(() => panel.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
   await expect(dialog.getByRole('button', { name: '안내 닫기' })).toBeVisible()
 })
+
+for (const width of [360, 390, 430, 768]) {
+  test(`separates the oreum summary and compass at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 })
+    await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
+      json: { items: [{ id: 'oreum-1', name: '아주 긴 이름을 가진 검수용 오름입니다', region: '제주특별자치도', difficulty: '보통', altitudeMeters: 123, summary: '긴 이름과 설명에서도 카드와 나침반이 서로 가리지 않아야 합니다.' }] },
+    }))
+
+    await page.goto('/')
+
+    const card = page.locator('.oreum-record')
+    const dial = page.locator('.dial')
+    const cardBox = await card.boundingBox()
+    const dialBox = await dial.boundingBox()
+    expect(cardBox).not.toBeNull()
+    expect(dialBox).not.toBeNull()
+    expect((cardBox?.y ?? 0) + (cardBox?.height ?? 0)).toBeLessThanOrEqual(dialBox?.y ?? 0)
+    expect(dialBox?.x ?? -1).toBeGreaterThanOrEqual(0)
+    expect((dialBox?.x ?? 0) + (dialBox?.width ?? 0)).toBeLessThanOrEqual(width)
+    await expect(card.getByRole('heading', { name: '아주 긴 이름을 가진 검수용 오름입니다' })).toBeVisible()
+    await expect(dial.getByText('N', { exact: true })).toBeVisible()
+    await expect(dial.getByText('인증 기준')).toBeVisible()
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
+  })
+}
+
+test('keeps the card and compass separate with enlarged text', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 1000 })
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (success: PositionCallback) => success({
+          coords: { latitude: 33.52, longitude: 126.83, accuracy: 10 },
+          timestamp: Date.now(),
+        } as GeolocationPosition),
+      },
+    })
+  })
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
+    json: { items: [{ id: 'oreum-1', name: '아주 긴 이름을 가진 검수용 오름입니다', region: '제주특별자치도', difficulty: '보통', altitudeMeters: 123, summary: '긴 이름과 설명에서도 카드와 나침반이 서로 가리지 않아야 합니다.' }] },
+  }))
+  await page.route('**/api/v1/oreums/oreum-1/location-challenges', route => route.fulfill({
+    json: { id: 'challenge-1', nonce: 'nonce-1' },
+  }))
+  await page.route('**/api/v1/location-decisions', route => route.fulfill({
+    json: { verdict: 'QUALIFIED', distanceBucketMeters: 20 },
+  }))
+  await page.goto('/')
+  await page.evaluate(() => { document.body.style.zoom = '1.5' })
+  await page.getByRole('button', { name: /인증 지점 확인/ }).click()
+  await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
+  await expect(page.locator('.target b')).toHaveText('20m')
+
+  const cardBox = await page.locator('.oreum-record').boundingBox()
+  const dialBox = await page.locator('.dial').boundingBox()
+  expect((cardBox?.y ?? 0) + (cardBox?.height ?? 0)).toBeLessThanOrEqual(dialBox?.y ?? 0)
+  const mountainBox = await page.locator('.mountain').boundingBox()
+  const targetBox = await page.locator('.target').boundingBox()
+  const radiusBox = await page.locator('.radius').boundingBox()
+  const distanceBox = await page.locator('.target b').boundingBox()
+  const southBox = await page.locator('.south').boundingBox()
+  const overlaps = (left: NonNullable<typeof mountainBox>, right: NonNullable<typeof mountainBox>) =>
+    left.x < right.x + right.width && left.x + left.width > right.x
+      && left.y < right.y + right.height && left.y + left.height > right.y
+  expect(mountainBox).not.toBeNull()
+  expect(targetBox).not.toBeNull()
+  expect(radiusBox).not.toBeNull()
+  expect(distanceBox).not.toBeNull()
+  expect(southBox).not.toBeNull()
+  expect(overlaps(mountainBox!, targetBox!)).toBe(false)
+  expect(overlaps(mountainBox!, radiusBox!)).toBe(false)
+  expect(overlaps(distanceBox!, southBox!)).toBe(false)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
+})
