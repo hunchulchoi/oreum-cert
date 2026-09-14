@@ -1058,6 +1058,20 @@ const App = {
           </article>
         </div>
         <p v-if="uploadRetryLocked" class="photo-submit__lock" role="status">전송 결과가 확실하지 않아 사진 편집을 잠갔습니다. 같은 사진으로 다시 제출해 주세요.</p>
+        <aside class="photo-retention" data-testid="photo-retention-notice" aria-label="사진 보관·삭제 안내">
+          <p class="photo-retention__status">비공개 · EXIF 제거 · 사진 7일 · 감사 30일. 인증 검토·기록용.</p>
+          <details class="photo-retention__details">
+            <summary>사진 보관·삭제 안내 자세히</summary>
+            <ul>
+              <li>용도: 데모 위치 판정 후 인증 검토·기록 확인에만 사용합니다.</li>
+              <li>공개 범위: 업로드 사진은 비공개 저장소에만 보관됩니다.</li>
+              <li>EXIF: 업로드 시 위치 메타데이터를 제거합니다.</li>
+              <li>사진·파일: 업로드 후 7일 뒤 만료되며, 예약된 정리 작업이 기록과 파일을 삭제합니다.</li>
+              <li>감사 이력: 인증 처리 감사 이력은 30일 뒤 정리됩니다.</li>
+              <li>삭제/문의: 개별 사진을 직접 삭제하거나 문의를 접수하는 화면은 현재 제공하지 않습니다. 사진은 업로드 7일 후 만료되고 정기 정리에서 삭제됩니다.</li>
+            </ul>
+          </details>
+        </aside>
         <button class="photo-submit__action" @click="submitPhotos" :disabled="uploadBusy || !photos.length" :aria-busy="uploadBusy">{{ uploadBusy ? '사진 제출 중…' : '사진 제출' }}</button>
       </section>
       <section v-if="recordOpen && activeVerification" class="record-view" role="dialog" aria-modal="true" aria-labelledby="record-title" @keydown.esc="closeRecordView" @keydown.tab="trapPermissionModalFocus">

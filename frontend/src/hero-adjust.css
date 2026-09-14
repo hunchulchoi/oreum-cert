@@ -233,6 +233,13 @@
 .photo-preview button { width: auto; min-width: 44px; min-height: 44px; border: 1px solid #667073; border-radius: 10px; padding: 8px; background: transparent; color: #d9dddd; font-size: 13px; }
 .photo-preview button:disabled { opacity: .5; cursor: not-allowed; }
 .photo-submit__lock { margin: 0; padding: 12px 14px; border-radius: 10px; background: #2b241d; color: #f3d1ad !important; }
+.photo-retention { display: grid; gap: 8px; min-width: 0; padding: 12px 14px; border: 1px solid #495355; border-radius: 12px; background: #1b2122; }
+.photo-retention__status { margin: 0; color: #bec3c4; font-size: 13px; line-height: 1.55; text-wrap: pretty; word-break: keep-all; overflow-wrap: anywhere; }
+.photo-retention__details { min-width: 0; color: #d9dddd; font-size: 13px; line-height: 1.55; }
+.photo-retention__details summary { display: flex; align-items: center; min-height: 44px; margin: 0; padding: 4px 0; cursor: pointer; color: #f3f3f3; font-weight: 700; text-wrap: pretty; word-break: keep-all; }
+.photo-retention__details summary:focus-visible { outline: 3px solid #42ddeb; outline-offset: 4px; }
+.photo-retention__details ul { display: grid; gap: 8px; margin: 8px 0 0; padding: 0 0 0 1.1em; }
+.photo-retention__details li { min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; word-break: keep-all; }
 .photo-submit .photo-submit__action { min-height: 52px; }
 
 @media (max-width: 599px) {
@@ -245,6 +252,9 @@
   .photo-preview { grid-template-columns: 76px minmax(0, 1fr) auto; gap: 9px; }
   .photo-preview img { width: 76px; height: 66px; }
   .photo-errors li { grid-template-columns: 1fr; gap: 2px; }
+  .photo-retention { padding: 11px 12px; }
+  .photo-retention__status { font-size: 12px; }
+  .photo-retention__details { font-size: 12px; }
 }
 
 @media (max-width: 599px) {
