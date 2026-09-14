@@ -21,6 +21,7 @@ async function stubApp(page: Page, records: typeof RECORD[] = []) {
 test('shows only functional navigation and explains an unavailable record', async ({ page }) => {
   await stubApp(page)
   await page.goto('/#certification')
+  await expect(page).toHaveTitle('오름 인증 | OREUM CERT')
 
   const navigation = page.getByRole('navigation', { name: '주요 메뉴' })
   await expect(navigation.getByRole('button')).toHaveCount(2)
@@ -30,12 +31,14 @@ test('shows only functional navigation and explains an unavailable record', asyn
 
   await navigation.getByRole('button', { name: '기록하기' }).click()
   await expect(page).toHaveURL(/#record$/)
+  await expect(page).toHaveTitle('인증 기록 | OREUM CERT')
   await expect(page.getByText('아직 확인할 인증 기록이 없습니다. 오름 인증을 완료하면 이곳에서 확인할 수 있어요.')).toBeVisible()
   await expect(navigation.getByRole('button', { name: '기록하기' })).toHaveAttribute('aria-current', 'page')
 
   await navigation.getByRole('button', { name: '기록하기' }).click()
   await page.goBack()
   await expect(page).toHaveURL(/#certification$/)
+  await expect(page).toHaveTitle('오름 인증 | OREUM CERT')
 
   await expect(page.getByText('아직 확인할 인증 기록이 없습니다.')).toHaveCount(0)
 })
@@ -47,22 +50,48 @@ test('opens a record route and closes it with browser back', async ({ page }) =>
   await recordButton.click()
 
   await expect(page).toHaveURL(/#record$/)
+  await expect(page).toHaveTitle('인증 기록 | OREUM CERT')
   await expect(page.getByRole('dialog', { name: '내 인증 기록' })).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL(/#certification$/)
+  await expect(page).toHaveTitle('오름 인증 | OREUM CERT')
   await expect(page.getByRole('dialog', { name: '내 인증 기록' })).toBeHidden()
   await expect(recordButton).toBeFocused()
+
+  await page.goForward()
+  await expect(page).toHaveURL(/#record$/)
+  await expect(page).toHaveTitle('인증 기록 | OREUM CERT')
+  await expect(page.getByRole('dialog', { name: '내 인증 기록' })).toBeVisible()
 })
 
 test('supports direct record URLs and refresh', async ({ page }) => {
   await stubApp(page, [RECORD])
   await page.goto('/#record')
+  await expect(page).toHaveTitle('인증 기록 | OREUM CERT')
   await expect(page.getByRole('dialog', { name: '내 인증 기록' })).toBeVisible()
   await expect(page.getByRole('button', { name: '기록하기' })).toHaveAttribute('aria-current', 'page')
 
   await page.reload()
   await expect(page).toHaveURL(/#record$/)
+  await expect(page).toHaveTitle('인증 기록 | OREUM CERT')
   await expect(page.getByRole('dialog', { name: '내 인증 기록' })).toBeVisible()
+})
+
+test('keeps the record title when a direct record route is loading or unavailable', async ({ page }) => {
+  let finishOreum!: () => Promise<void>
+  await page.route('**/api/v1/oreums?size=1', route => new Promise<void>(resolve => {
+    finishOreum = async () => { await route.fulfill({ status: 503 }); resolve() }
+  }))
+  await page.route('**/api/v1/public/integrations', route => route.fulfill({ json: { kakao: { oauthEnabled: false, maps: { enabled: false, javascriptKey: null } } } }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401 }))
+
+  await page.goto('/#record')
+  await expect(page.getByText('오름 정보를 불러오는 중…')).toBeVisible()
+  await expect(page).toHaveTitle('인증 기록 | OREUM CERT')
+
+  await finishOreum()
+  await expect(page.getByText('오름 정보를 불러오지 못해 인증 기록을 확인할 수 없어요.')).toBeVisible()
+  await expect(page).toHaveTitle('인증 기록 | OREUM CERT')
 })
 
 test('closes a direct record URL without losing keyboard focus', async ({ page }) => {

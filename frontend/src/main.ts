@@ -28,6 +28,8 @@ type MyVerification = {
 const AUTHENTICATED_SESSION_MARKER = 'oreum.authenticated-session'
 const SELECTED_OREUM_MARKER = 'oreum.selected-id'
 const AUTH_RESUME_MARKER = 'oreum.auth-resume'
+const CERTIFICATION_DOCUMENT_TITLE = '오름 인증 | OREUM CERT'
+const RECORD_DOCUMENT_TITLE = '인증 기록 | OREUM CERT'
 type AuthResume = { step: 'LOCATION' | 'PHOTO'; verificationId?: string }
 type OreumLoadState = 'loading' | 'empty' | 'error' | 'ready'
 type OreumLoadErrorKind = 'server' | 'network' | 'invalid'
@@ -151,6 +153,7 @@ const App = {
     const receiptRefreshBusy = ref(false)
     const recordOpen = ref(false)
     const navigationSection = ref<'certification' | 'record'>(window.location.hash === '#record' ? 'record' : 'certification')
+    document.title = navigationSection.value === 'record' ? RECORD_DOCUMENT_TITLE : CERTIFICATION_DOCUMENT_TITLE
     const navigationStatus = ref('')
     const certificationNavigationButton = ref<HTMLButtonElement | null>(null)
     const recordCloseButton = ref<HTMLButtonElement | null>(null)
@@ -873,6 +876,7 @@ const App = {
 
     async function syncNavigationFromUrl() {
       navigationSection.value = window.location.hash === '#record' ? 'record' : 'certification'
+      document.title = navigationSection.value === 'record' ? RECORD_DOCUMENT_TITLE : CERTIFICATION_DOCUMENT_TITLE
       if (navigationSection.value !== 'record') {
         const wasOpen = recordOpen.value
         recordOpen.value = false
