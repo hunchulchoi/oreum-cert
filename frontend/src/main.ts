@@ -1017,6 +1017,8 @@ const App = {
             <div class="outer-ring"></div><div class="inner-ring"></div><div class="mountain">▲<small>{{ oreum?.name }}<br>{{ oreum?.synthetic ? '설정 고도 ' : '' }}{{ oreum?.altitudeMeters }}m</small></div><div class="target"><i></i><b>{{ dialDistance }}</b></div><strong class="radius">{{ dialRadius }}<small>{{ oreum?.synthetic ? '데모 판정 기준' : '인증 기준' }}</small></strong>
           </div>
         </section>
+        <a v-if="profileResolved && !profile && integrations?.kakao.oauthEnabled" class="primary-action primary-action--link" href="/api/v1/auth/kakao">카카오 로그인하고 인증 시작</a>
+        <button v-else-if="canStartCertification && !submitted && (!measured || photos.length === 0)" ref="primaryActionButton" class="primary-action" @click="primaryAction" :disabled="busy || permissionCheckBusy || !oreum" :aria-busy="busy || permissionCheckBusy">{{ ctaLabel }}</button>
         <section v-if="integrations?.kakao.maps.enabled" class="map-section" aria-labelledby="map-title">
           <div class="map-heading"><div><h2 id="map-title">{{ oreum?.synthetic ? '가상 인증 지점' : '오름 인증 지점' }}</h2><p>{{ mapLocation ? (oreum?.synthetic ? '데모 설정 · ' : '') + mapLocation.label + ' · 인증 반경 ' + mapLocation.radiusMeters + 'm' : '판정 지점 정보를 불러오는 중입니다.' }}</p></div><span>{{ oreum?.synthetic ? '실제 방문 경로와 안전 정보로 사용하지 마세요' : '지도가 열리지 않아도 위치 인증은 계속할 수 있어요' }}</span></div>
           <div ref="mapElement" class="kakao-map" :data-map-ready="mapReady || undefined" :role="mapReady ? 'img' : undefined" :aria-label="mapReady ? (oreum?.name || '오름') + (oreum?.synthetic ? ' 가상 인증 지점 지도' : ' 인증 지점 지도') : undefined" :aria-hidden="mapReady ? undefined : 'true'"></div>
@@ -1035,8 +1037,6 @@ const App = {
           <button v-if="profile && activeVerification" ref="recordAction" type="button" class="record-action" @click="openRecordView">인증 기록 보기</button>
           <button v-else-if="profile" type="button" class="record-action" :disabled="receiptRefreshBusy" :aria-busy="receiptRefreshBusy" @click="retryReceiptStatus">{{ receiptRefreshBusy ? '검토 상태 불러오는 중…' : '검토 상태 다시 불러오기' }}</button>
         </section>
-        <a v-if="profileResolved && !profile && integrations?.kakao.oauthEnabled" class="primary-action primary-action--link" href="/api/v1/auth/kakao">카카오 로그인하고 인증 시작</a>
-        <button v-else-if="canStartCertification && !submitted && (!measured || photos.length === 0)" ref="primaryActionButton" class="primary-action" @click="primaryAction" :disabled="busy || permissionCheckBusy || !oreum" :aria-busy="busy || permissionCheckBusy">{{ ctaLabel }}</button>
         <p class="privacy">▣ 위치와 사진은 데모 판정·기록에만 사용되며, 실제 탐방이나 안전 판단을 증명하지 않습니다.</p>
         </template>
         <p v-if="navigationStatus" class="navigation-status" role="status">{{ navigationStatus }}</p>
