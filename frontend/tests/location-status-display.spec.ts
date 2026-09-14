@@ -6,7 +6,7 @@ async function mockOreum(page: Page, radiusMeters = 100) {
   }))
   await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401 }))
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
-    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', synthetic: true, altitudeMeters: 123, summary: '검수용 오름' }] },
   }))
   await page.route('**/api/v1/oreums/oreum-1', route => route.fulfill({
     json: { mapLocation: { latitude: 33.5, longitude: 126.5, label: '검수 정상', radiusMeters } },
@@ -48,7 +48,7 @@ test('initial load shows an unmeasured state without distance or completion clai
 
   await expect(page.locator('.dial .target b')).toHaveText('—')
   await expect(page.locator('.result strong')).toContainText('—')
-  await expect(page.locator('.result b').first()).toContainText('위치 인증을 시작해 주세요')
+  await expect(page.locator('.result b').first()).toContainText('데모 위치 판정을 시작해 주세요')
   await expect(page.locator('.steps article').first().locator('em')).toHaveText('진행 전')
   await expect(page.getByText('68m')).toBeHidden()
   await expect(page.getByText('확인 완료')).toBeHidden()
@@ -65,7 +65,7 @@ test('a failed location attempt keeps the unmeasured state', async ({ page }) =>
   await page.goto('/')
   await requestLocationPermission(page)
 
-  await expect(page.getByText('위치 인증 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.', { exact: true })).toBeVisible()
+  await expect(page.getByText('데모 위치 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.', { exact: true })).toBeVisible()
   await expect(page.locator('.dial .target b')).toHaveText('—')
   await expect(page.locator('.result strong')).toContainText('—')
   await expect(page.locator('.steps article').first().locator('em')).toHaveText('진행 전')
@@ -97,7 +97,7 @@ test('a review-required decision shows review state and leads to photo submissio
   await page.goto('/')
   await requestLocationPermission(page)
 
-  await expect(page.getByText('자동 인증 대신 검토가 필요합니다. 현장 사진을 첨부해 주세요.')).toBeVisible()
+  await expect(page.getByText('데모 자동 판정 대신 검토가 필요합니다. 현장 사진을 첨부해 주세요.')).toBeVisible()
   await expect(page.locator('.dial .target b')).toHaveText('100m')
   await expect(page.locator('.result strong')).toContainText('검토 필요')
   await expect(page.locator('.steps article').first().locator('em')).toHaveText('검토 필요')
@@ -116,7 +116,7 @@ test('the dial radius follows the API even when Kakao Maps is disabled', async (
   }))
   await page.route('**/api/v1/me/profile', route => route.fulfill({ status: 401 }))
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
-    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', synthetic: true, altitudeMeters: 123, summary: '검수용 오름' }] },
   }))
   await page.route('**/api/v1/oreums/oreum-1', route => route.fulfill({
     json: { mapLocation: { latitude: 33.5, longitude: 126.5, label: '검수 정상', radiusMeters: 250 } },

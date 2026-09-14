@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const OREUM = { id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }
+const OREUM = { id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', synthetic: true, altitudeMeters: 123, summary: '검수용 오름' }
 
 async function stubApp(page: Page) {
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [OREUM] } }))
@@ -86,7 +86,7 @@ test('progress and unmeasured GPS result expose concise semantic status', async 
 
   const result = page.locator('.result').getByRole('status')
   await expect(result).toHaveAttribute('aria-atomic', 'true')
-  await expect(result).toHaveText(/위치 인증 측정 전\./)
+  await expect(result).toHaveText(/데모 위치 판정 측정 전\./)
   await expect(page.locator('.result .info')).toHaveAttribute('aria-hidden', 'true')
   for (const visual of await page.locator('.result .result-visual').all()) {
     await expect(visual).toHaveAttribute('aria-hidden', 'true')
@@ -94,8 +94,8 @@ test('progress and unmeasured GPS result expose concise semantic status', async 
 })
 
 for (const [verdict, resultText, stepText] of [
-  ['QUALIFIED', '위치 인증 적합. 거리 약 20미터.', '확인 완료'],
-  ['REVIEW_REQUIRED', '위치 인증 검토 필요. 거리 약 100미터. 현장 사진을 첨부해 주세요.', '검토 필요'],
+  ['QUALIFIED', '데모 위치 판정 적합. 거리 약 20미터.', '확인 완료'],
+  ['REVIEW_REQUIRED', '데모 위치 판정 검토 필요. 거리 약 100미터. 현장 사진을 첨부해 주세요.', '검토 필요'],
 ] as const) {
   test(`${verdict} exposes one GPS announcement and the current photo step`, async ({ page }) => {
     await stubApp(page)

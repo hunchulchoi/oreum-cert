@@ -5,7 +5,7 @@ const OREUM = {
   name: '검수오름',
   region: '제주',
   difficulty: '쉬움',
-  altitudeMeters: 123,
+  synthetic: true, altitudeMeters: 123,
   summary: '검수용 오름',
 }
 
@@ -66,7 +66,7 @@ async function stubQualifiedLocation(page: Page) {
 async function completeLocation(page: Page) {
   await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
-  await expect(page.getByText('인증 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
+  await expect(page.getByText('데모 판정 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
 }
 
 test('shows receipt id and server review status after photo submission without a review placeholder', async ({ page }) => {
@@ -263,7 +263,7 @@ test('logout clears all restored member verification state', async ({ page }) =>
   await expect(recordNavigation).toBeEnabled()
   await recordNavigation.click()
   await expect(page.getByText('아직 확인할 인증 기록이 없습니다. 오름 인증을 완료하면 이곳에서 확인할 수 있어요.')).toBeVisible()
-  await expect(page.getByText('중앙의 목표 지점으로 이동하면 인증할 수 있어요.', { exact: true })).toBeVisible()
+  await expect(page.getByText('GPS 버튼을 누르면 합성 데이터 기준의 데모 위치 판정을 시작합니다.', { exact: true })).toBeVisible()
   await expect(page.locator('#photos')).toHaveCount(0)
 })
 
@@ -291,7 +291,7 @@ test('an in-flight upload cannot restore member state after logout', async ({ pa
 
   await expect(page.getByTestId('receipt-id')).toHaveCount(0)
   await expect(page.locator('#photos')).toHaveCount(0)
-  await expect(page.getByText('중앙의 목표 지점으로 이동하면 인증할 수 있어요.', { exact: true })).toBeVisible()
+  await expect(page.getByText('GPS 버튼을 누르면 합성 데이터 기준의 데모 위치 판정을 시작합니다.', { exact: true })).toBeVisible()
 })
 
 test('a restored draft does not leak stale details when post-upload refresh fails', async ({ page }) => {
@@ -351,7 +351,7 @@ test('a delayed GPS response cannot restore verification state after logout', as
   await page.getByRole('button', { name: '로그아웃' }).click()
   releaseChallenge()
 
-  await expect(page.getByText('중앙의 목표 지점으로 이동하면 인증할 수 있어요.', { exact: true })).toBeVisible()
+  await expect(page.getByText('GPS 버튼을 누르면 합성 데이터 기준의 데모 위치 판정을 시작합니다.', { exact: true })).toBeVisible()
   await expect(page.locator('#photos')).toHaveCount(0)
   await expect(page.getByTestId('receipt-id')).toHaveCount(0)
 })

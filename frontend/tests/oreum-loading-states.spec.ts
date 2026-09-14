@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 const OREUM = {
   id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움',
-  altitudeMeters: 123, summary: '검수용 오름',
+  synthetic: true, altitudeMeters: 123, summary: '검수용 오름',
 }
 
 async function mockSession(page: Page) {
@@ -14,9 +14,9 @@ async function mockSession(page: Page) {
 
 async function expectNoExampleOreum(page: Page) {
   await expect(page.getByText('새별오름')).toHaveCount(0)
-  await expect(page.getByText('해발 519m')).toHaveCount(0)
+  await expect(page.getByText('가상 설정 고도 519m')).toHaveCount(0)
   await expect(page.getByText('약 1~2시간')).toHaveCount(0)
-  await expect(page.getByText('정상 부근')).toHaveCount(0)
+  await expect(page.getByText('확인되지 않은 실제 정상 정보')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /GPS 위치 확인 시작/ })).toHaveCount(0)
 }
 
@@ -39,8 +39,8 @@ test('shows a truthful loading state until the oreum API responds', async ({ pag
 
   releaseResponse()
   await expect(page.getByRole('heading', { name: OREUM.name })).toBeVisible()
-  await expect(page.getByText('인증 지점 미제공')).toBeVisible()
-  await expect(page.getByText('소요 시간 미제공')).toBeVisible()
+  await expect(page.getByText('실제 인증 지점 정보 미제공')).toBeVisible()
+  await expect(page.getByText('실제 소요 시간 정보 미제공')).toBeVisible()
 })
 
 test('shows an empty state and can discover an oreum on retry', async ({ page }) => {
@@ -97,7 +97,7 @@ test('rejects malformed JSON without presenting fallback facts', async ({ page }
 test('rejects an invalid oreum shape instead of partially rendering it', async ({ page }) => {
   await mockSession(page)
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
-    json: { items: [{ ...OREUM, altitudeMeters: '123' }] },
+    json: { items: [{ ...OREUM, synthetic: true, altitudeMeters: '123' }] },
   }))
 
   await page.goto('/')

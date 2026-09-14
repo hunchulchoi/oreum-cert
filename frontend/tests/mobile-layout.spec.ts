@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 test('keeps the location controls inside a 360px viewport with a 44px touch target', async ({ page }) => {
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
-    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', synthetic: true, altitudeMeters: 123, summary: '검수용 오름' }] },
   }))
 
   await page.goto('/')
@@ -32,7 +32,7 @@ test('keeps the location-permission modal close control at a 44px touch target',
     })
   })
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
-    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', synthetic: true, altitudeMeters: 123, summary: '검수용 오름' }] },
   }))
   await page.route('**/api/v1/oreums/oreum-1/location-challenges', route => route.fulfill({
     json: { id: 'challenge-1', nonce: 'nonce-1' },
@@ -50,13 +50,13 @@ test('keeps the location-permission modal close control at a 44px touch target',
 
 test('keeps the mobile permission preflight within 360px with a usable request action', async ({ page }) => {
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
-    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', synthetic: true, altitudeMeters: 123, summary: '검수용 오름' }] },
   }))
 
   await page.goto('/')
   await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
 
-  const dialog = page.getByRole('dialog', { name: '위치 인증 전에 확인해 주세요' })
+  const dialog = page.getByRole('dialog', { name: '데모 위치 판정 전에 확인해 주세요' })
   const requestButton = dialog.getByRole('button', { name: '위치 권한 요청하기' })
   await expect(dialog).toBeVisible()
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
@@ -66,7 +66,7 @@ test('keeps the mobile permission preflight within 360px with a usable request a
 test('keeps the primary certification action inside a 430px viewport', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 800 })
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
-    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', synthetic: true, altitudeMeters: 123, summary: '검수용 오름' }] },
   }))
 
   await page.goto('/')
@@ -84,7 +84,7 @@ test('keeps denied-permission guidance scrollable in a short landscape viewport'
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'denied' }) } })
   })
-  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] } }))
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', synthetic: true, altitudeMeters: 123, summary: '검수용 오름' }] } }))
 
   await page.goto('/')
   await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
@@ -101,7 +101,7 @@ for (const width of [360, 390, 430, 768]) {
   test(`separates the oreum summary and compass at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 })
     await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
-      json: { items: [{ id: 'oreum-1', name: '아주 긴 이름을 가진 검수용 오름입니다', region: '제주특별자치도', difficulty: '보통', altitudeMeters: 123, summary: '긴 이름과 설명에서도 카드와 나침반이 서로 가리지 않아야 합니다.' }] },
+      json: { items: [{ id: 'oreum-1', name: '아주 긴 이름을 가진 검수용 오름입니다', region: '제주특별자치도', difficulty: '보통', synthetic: true, altitudeMeters: 123, summary: '긴 이름과 설명에서도 카드와 나침반이 서로 가리지 않아야 합니다.' }] },
     }))
 
     await page.goto('/')
@@ -117,7 +117,7 @@ for (const width of [360, 390, 430, 768]) {
     expect((dialBox?.x ?? 0) + (dialBox?.width ?? 0)).toBeLessThanOrEqual(width)
     await expect(card.getByRole('heading', { name: '아주 긴 이름을 가진 검수용 오름입니다' })).toBeVisible()
     await expect(dial.getByText('N', { exact: true })).toBeVisible()
-    await expect(dial.getByText('인증 기준')).toBeVisible()
+    await expect(dial.getByText('데모 판정 기준')).toBeVisible()
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
   })
 }
@@ -137,7 +137,7 @@ test('keeps the card and compass separate with enlarged text', async ({ page }) 
     })
   })
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
-    json: { items: [{ id: 'oreum-1', name: '아주 긴 이름을 가진 검수용 오름입니다', region: '제주특별자치도', difficulty: '보통', altitudeMeters: 123, summary: '긴 이름과 설명에서도 카드와 나침반이 서로 가리지 않아야 합니다.' }] },
+    json: { items: [{ id: 'oreum-1', name: '아주 긴 이름을 가진 검수용 오름입니다', region: '제주특별자치도', difficulty: '보통', synthetic: true, altitudeMeters: 123, summary: '긴 이름과 설명에서도 카드와 나침반이 서로 가리지 않아야 합니다.' }] },
   }))
   await page.route('**/api/v1/oreums/oreum-1/location-challenges', route => route.fulfill({
     json: { id: 'challenge-1', nonce: 'nonce-1' },

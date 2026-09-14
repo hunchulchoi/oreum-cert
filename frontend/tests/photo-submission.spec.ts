@@ -20,7 +20,7 @@ async function reachPhotoStep(page: Page) {
   }))
   await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: [] }))
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
-    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }] },
+    json: { items: [{ id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', synthetic: true, altitudeMeters: 123, summary: '검수용 오름' }] },
   }))
   await page.route('**/api/v1/oreums/oreum-1', route => route.fulfill({
     json: { mapLocation: { latitude: 33.5, longitude: 126.5, label: '검수 정상', radiusMeters: 100 } },

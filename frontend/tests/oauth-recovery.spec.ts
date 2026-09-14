@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const OREUM = { id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }
+const OREUM = { id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', synthetic: true, altitudeMeters: 123, summary: '검수용 오름' }
 const AUTHENTICATED_SESSION_MARKER = 'oreum.authenticated-session'
 
 async function stubBase(page: import('@playwright/test').Page, profileStatus = 401) {

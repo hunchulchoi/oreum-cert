@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const OREUM = { id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }
+const OREUM = { id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', synthetic: true, altitudeMeters: 123, summary: '검수용 오름' }
 const DETAIL = { mapLocation: { latitude: 33.5, longitude: 126.5, label: '검수 정상', radiusMeters: 100 } }
 const KAKAO_STUB = `window.kakao={maps:{load:function(callback){callback()},LatLng:function(){},Map:function(element){element.dataset.mapReady='true'},Marker:function(){this.setMap=function(){}},Circle:function(){this.setMap=function(){}}}}`
 
@@ -25,13 +25,13 @@ test('offers an in-page retry after the Kakao SDK fails and succeeds without a r
 
   const status = page.getByRole('status').filter({ hasText: '지도를 불러오지 못했습니다' })
   await expect(status).toBeVisible()
-  await expect(page.getByText('검수 정상 · 인증 반경 100m')).toBeVisible()
+  await expect(page.getByText('데모 설정 · 검수 정상 · 인증 반경 100m')).toBeVisible()
 
   const retry = page.getByRole('button', { name: '지도 다시 불러오기' })
   await expect(retry).toBeVisible()
   await retry.click()
 
-  await expect(page.getByRole('img', { name: '검수오름 인증 지점 지도' })).toHaveAttribute('data-map-ready', 'true')
+  await expect(page.getByRole('img', { name: '검수오름 가상 인증 지점 지도' })).toHaveAttribute('data-map-ready', 'true')
   await expect(status).toBeHidden()
   expect(sdkRequests).toBe(2)
 })
@@ -54,8 +54,8 @@ test('recovers the verification point info when its API fails once', async ({ pa
 
   await page.getByRole('button', { name: '지도 다시 불러오기' }).click()
 
-  await expect(page.getByRole('img', { name: '검수오름 인증 지점 지도' })).toHaveAttribute('data-map-ready', 'true')
-  await expect(page.getByText('검수 정상 · 인증 반경 100m')).toBeVisible()
+  await expect(page.getByRole('img', { name: '검수오름 가상 인증 지점 지도' })).toHaveAttribute('data-map-ready', 'true')
+  await expect(page.getByText('데모 설정 · 검수 정상 · 인증 반경 100m')).toBeVisible()
   expect(detailRequests).toBe(2)
 })
 
@@ -74,7 +74,7 @@ test('keeps retrying responsive across repeated SDK failures and prunes dead scr
   await retry.click()
   await expect(page.getByRole('status').filter({ hasText: '지도를 불러오지 못했습니다' })).toBeVisible()
   await retry.click()
-  await expect(page.getByRole('img', { name: '검수오름 인증 지점 지도' })).toHaveAttribute('data-map-ready', 'true')
+  await expect(page.getByRole('img', { name: '검수오름 가상 인증 지점 지도' })).toHaveAttribute('data-map-ready', 'true')
   expect(sdkRequests).toBe(3)
   expect(await page.locator('head script[src*="dapi.kakao.com"]').count()).toBe(1)
 })
@@ -112,7 +112,7 @@ test('ignores duplicate retry activations and keeps focus while reloading', asyn
   await expect(page.locator(':focus')).toHaveClass(/map-retry/)
   await page.locator('button.map-retry').dispatchEvent('click')
 
-  await expect(page.getByRole('img', { name: '검수오름 인증 지점 지도' })).toHaveAttribute('data-map-ready', 'true')
+  await expect(page.getByRole('img', { name: '검수오름 가상 인증 지점 지도' })).toHaveAttribute('data-map-ready', 'true')
   expect(detailRequests).toBe(2)
 })
 
@@ -143,5 +143,5 @@ test('a map failure does not block the GPS certification flow', async ({ page })
 
   await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
-  await expect(page.getByText('인증 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
+  await expect(page.getByText('데모 판정 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
 })

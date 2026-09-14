@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const OREUM = { id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', altitudeMeters: 123, summary: '검수용 오름' }
+const OREUM = { id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', synthetic: true, altitudeMeters: 123, summary: '검수용 오름' }
 const RECORD = {
   verificationId: 'verification-1', oreumId: OREUM.id, status: 'APPROVED', reason: null,
   updatedAt: '2026-09-14T10:00:00Z',

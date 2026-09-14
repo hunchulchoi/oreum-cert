@@ -5,7 +5,7 @@ const OREUM = {
   name: '검수오름',
   region: '제주',
   difficulty: '쉬움',
-  altitudeMeters: 123,
+  synthetic: true, altitudeMeters: 123,
   summary: '검수용 오름',
 }
 
@@ -117,7 +117,7 @@ test('the ready stage exposes one accurately named GPS trigger', async ({ page }
   await expect(action).toHaveCount(1)
   await expect(page.getByRole('button', { name: /내 위치/ })).toHaveCount(0)
   await action.click()
-  await expect(page.getByRole('heading', { name: '위치 인증 전에 확인해 주세요' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '데모 위치 판정 전에 확인해 주세요' })).toBeVisible()
 })
 
 test('the GPS action reports measurement progress and deduplicates activation', async ({ page }) => {
