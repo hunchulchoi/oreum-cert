@@ -39,6 +39,23 @@ class VerificationCreationServiceTest {
     }
 
     @Test
+    void returnsTheConcurrentWinnerWhenInsertHitsTheActiveUniquenessGuard() {
+        var records = mock(VerificationRecordRepository.class);
+        var oreumId = UUID.randomUUID();
+        var existing = VerificationRecord.create("starter", oreumId, Instant.EPOCH);
+        when(records.findByUserRefAndOreumIdAndStatusIn(org.mockito.ArgumentMatchers.eq("starter"),
+                org.mockito.ArgumentMatchers.eq(oreumId), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(List.of(), List.of(existing));
+        when(records.save(any(VerificationRecord.class)))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("duplicate active verification"));
+
+        var result = new VerificationCreationService(records, mock(VerificationLocationLinkPolicy.class))
+                .create("starter", oreumId, Instant.EPOCH);
+
+        assertThat(result.getId()).isEqualTo(existing.getId());
+    }
+
+    @Test
     void persistsTheAuthorizedLocationChallengeLink() {
         var records = mock(VerificationRecordRepository.class);
         var links = mock(VerificationLocationLinkPolicy.class);

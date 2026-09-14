@@ -2,6 +2,7 @@ package link.devfor.oreumcert.verification;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -16,12 +17,18 @@ public class VerificationCreationService {
         return create(userRef, oreumId, null, createdAt);
     }
     public VerificationRecord create(String userRef, UUID oreumId, UUID locationChallengeId, Instant createdAt) {
-        var active = records.findByUserRefAndOreumIdAndStatusIn(userRef, oreumId,
-                java.util.List.of(VerificationStatus.UPLOADED, VerificationStatus.PROCESSING, VerificationStatus.REVIEW_PENDING));
+        var activeStatuses = java.util.List.of(VerificationStatus.UPLOADED, VerificationStatus.PROCESSING, VerificationStatus.REVIEW_PENDING);
+        var active = records.findByUserRefAndOreumIdAndStatusIn(userRef, oreumId, activeStatuses);
         if (!active.isEmpty()) return active.getFirst();
         var record = VerificationRecord.create(userRef, oreumId,
                 locationLinks.requireAttachable(userRef, oreumId, locationChallengeId), createdAt);
-        records.save(record);
+        try {
+            records.save(record);
+        } catch (DataIntegrityViolationException duplicate) {
+            var winner = records.findByUserRefAndOreumIdAndStatusIn(userRef, oreumId, activeStatuses);
+            if (winner.isEmpty()) throw duplicate;
+            return winner.getFirst();
+        }
         return record;
     }
 }
