@@ -74,6 +74,17 @@ test('keeps desktop DOM and visual flow in certification priority order', async 
   expect(card.y).toBeLessThanOrEqual(result.y)
   expect(result.y + result.height).toBeLessThanOrEqual(action.y)
   expect(action.y + action.height).toBeLessThanOrEqual(dial.y)
+  expect(card.height).toBeLessThanOrEqual(450)
+  expect(result.height).toBeGreaterThanOrEqual(100)
+  expect(result.height).toBeLessThanOrEqual(160)
+  expect(action.height).toBeGreaterThanOrEqual(70)
+  expect(action.height).toBeLessThanOrEqual(100)
+  expect(action.width).toBeGreaterThanOrEqual(700)
+  expect(action.width).toBeLessThanOrEqual(800)
+  for (const gap of [result.y - (card.y + card.height), action.y - (result.y + result.height), dial.y - (action.y + action.height)]) {
+    expect(gap).toBeGreaterThanOrEqual(12)
+    expect(gap).toBeLessThanOrEqual(28)
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 

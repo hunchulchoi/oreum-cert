@@ -11,28 +11,21 @@
 @media (min-width: 900px) {
   .verification-flow {
     display: grid;
-    grid-template-columns: 235px minmax(0, 1fr);
-    grid-template-areas:
-      "summary status"
-      "summary action"
-      "dial dial";
-    gap: 16px 24px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
     margin-bottom: 24px;
   }
 
   .verification-flow .oreum-record {
     position: relative;
-    grid-area: summary;
     inset: auto;
     width: auto;
-    min-height: 495px;
+    min-height: 0;
   }
 
-  .verification-flow .result { grid-area: status; }
-  .verification-flow .primary-action { grid-area: action; margin: 0; }
+  .verification-flow .primary-action { min-height: 0; margin: 0; }
   .verification-flow .dial {
     position: relative;
-    grid-area: dial;
     inset: auto;
     width: min(100%, 570px);
     height: auto;
