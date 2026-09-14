@@ -1024,7 +1024,7 @@ const App = {
         <p v-if="navigationStatus" class="navigation-status" role="status">{{ navigationStatus }}</p>
         <nav aria-label="주요 메뉴"><button ref="certificationNavigationButton" type="button" class="nav-item" :class="{ active: navigationSection === 'certification' }" :aria-current="navigationSection === 'certification' ? 'page' : undefined" @click="openCertificationView">⌂<span>오름 인증</span></button><button type="button" class="nav-item" :class="{ active: navigationSection === 'record' }" :aria-current="navigationSection === 'record' ? 'page' : undefined" @click="openRecordView">⌑<span>기록하기</span></button></nav>
       </section>
-      <section v-if="measured && !submitted" ref="photoSection" class="photo-submit" aria-labelledby="photo-title">
+      <section v-if="canStartCertification && measured && !submitted" ref="photoSection" class="photo-submit" aria-labelledby="photo-title">
         <div class="photo-submit__heading"><h2 id="photo-title" ref="photoHeading" tabindex="-1">현장 사진 추가</h2><small>JPEG · PNG · WebP / 장당 10MB · 최대 10장</small></div>
         <div class="photo-pickers">
           <div class="photo-picker"><label for="camera-photo"><strong>카메라로 촬영</strong><small>한 장씩 기존 선택에 추가합니다.</small></label><input id="camera-photo" ref="cameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" :disabled="photoEditingLocked" @change="selectPhotos($event, 'append')"></div>

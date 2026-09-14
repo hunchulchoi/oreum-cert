@@ -226,6 +226,10 @@ test('asks for a fresh location check after OAuth when verification creation exp
   await page.getByRole('button', { name: '사진 제출' }).click()
 
   await expect(page.getByText('로그인 세션이 만료되었습니다. 선택한 오름에서 다시 로그인해 주세요.')).toBeVisible()
+  await expect(page.getByRole('link', { name: '카카오 로그인하고 인증 시작' })).toBeVisible()
+  await expect(page.locator('#camera-photo')).toHaveCount(0)
+  await expect(page.locator('#photos')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '사진 제출' })).toHaveCount(0)
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('oreum.auth-resume') ?? '{}'))).toEqual({ step: 'PHOTO' })
 
   await page.goto('/?login=kakao')
@@ -253,6 +257,10 @@ test('restores a created verification after OAuth and asks the member to reselec
   await page.getByRole('button', { name: '사진 제출' }).click()
 
   await expect(page.getByText('로그인 세션이 만료되었습니다. 선택한 오름에서 다시 로그인해 주세요.')).toBeVisible()
+  await expect(page.getByRole('link', { name: '카카오 로그인하고 인증 시작' })).toBeVisible()
+  await expect(page.locator('#camera-photo')).toHaveCount(0)
+  await expect(page.locator('#photos')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '사진 제출' })).toHaveCount(0)
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('oreum.auth-resume') ?? '{}'))).toEqual({ step: 'PHOTO', verificationId: 'verification-1' })
 
   restoreCreatedVerification = true
