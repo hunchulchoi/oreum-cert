@@ -213,3 +213,92 @@ test('resumes authenticated progress after an oreum retry succeeds', async ({ pa
   await expect(page.getByText('로그인이 복구되었습니다. 위치를 다시 확인해 주세요.')).toBeVisible()
   expect(historyRequests).toBe(1)
 })
+
+test('keeps the session-expired status when initial history returns 401', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('oreum.auth-resume', JSON.stringify({ step: 'LOCATION' }))
+  })
+  await page.route('**/api/v1/public/integrations', route => route.fulfill({
+    json: { kakao: { oauthEnabled: true, maps: { enabled: false, javascriptKey: null } } },
+  }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '오름이' } }))
+  await page.route('**/api/v1/me/verifications', route => route.fulfill({ status: 401 }))
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [OREUM] } }))
+
+  await page.goto('/')
+
+  await expect(page.getByText('로그인이 필요합니다. 카카오 로그인 후 위치 인증을 다시 진행해 주세요.')).toBeVisible()
+  await expect(page.getByText('이전 인증 진행 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.')).toHaveCount(0)
+})
+
+test('keeps the session-expired status when retry history returns 401', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('oreum.auth-resume', JSON.stringify({ step: 'LOCATION' }))
+  })
+  await page.route('**/api/v1/public/integrations', route => route.fulfill({
+    json: { kakao: { oauthEnabled: true, maps: { enabled: false, javascriptKey: null } } },
+  }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '오름이' } }))
+  await page.route('**/api/v1/me/verifications', route => route.fulfill({ status: 401 }))
+  let requests = 0
+  await page.route('**/api/v1/oreums?size=1', route => {
+    requests += 1
+    return requests === 1 ? route.fulfill({ status: 500 }) : route.fulfill({ json: { items: [OREUM] } })
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: '오름 다시 불러오기' }).click()
+
+  await expect(page.getByText('로그인이 필요합니다. 카카오 로그인 후 위치 인증을 다시 진행해 주세요.')).toBeVisible()
+  await expect(page.getByText('이전 인증 진행 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.')).toHaveCount(0)
+})
+
+test('restores focus to retry when an error retry fails again', async ({ page }) => {
+  await mockSession(page)
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ status: 500 }))
+
+  await page.goto('/')
+  const retry = page.getByRole('button', { name: '오름 다시 불러오기' })
+  await retry.focus()
+  await retry.click()
+
+  await expect(page.getByRole('button', { name: '오름 다시 불러오기' })).toBeFocused()
+})
+
+test('restores focus to retry when discovery remains empty', async ({ page }) => {
+  await mockSession(page)
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [] } }))
+
+  await page.goto('/')
+  const retry = page.getByRole('button', { name: '오름 다시 찾기' })
+  await retry.focus()
+  await retry.click()
+
+  await expect(page.getByRole('button', { name: '오름 다시 찾기' })).toBeFocused()
+})
+
+test('does not call an unqueried record history empty while oreums load', async ({ page }) => {
+  await mockSession(page)
+  await page.route('**/api/v1/oreums?size=1', () => new Promise(() => undefined))
+
+  await page.goto('/#record')
+
+  await expect(page.getByText('오름 정보를 불러온 뒤 인증 기록을 확인할 수 있어요.')).toBeVisible()
+  await expect(page.getByText(/아직 확인할 인증 기록이 없습니다/)).toHaveCount(0)
+})
+
+for (const state of ['error', 'empty'] as const) {
+  test(`explains why records are unavailable in the oreum ${state} state`, async ({ page }) => {
+    await mockSession(page)
+    await page.route('**/api/v1/oreums?size=1', route => state === 'error'
+      ? route.fulfill({ status: 500 })
+      : route.fulfill({ json: { items: [] } }))
+
+    await page.goto('/#record')
+
+    await expect(page.getByText(state === 'error'
+      ? '오름 정보를 불러오지 못해 인증 기록을 확인할 수 없어요.'
+      : '등록된 오름이 없어 확인할 인증 기록을 선택할 수 없어요.')).toBeVisible()
+    await expect(page.getByText(/아직 확인할 인증 기록이 없습니다/)).toHaveCount(0)
+  })
+}

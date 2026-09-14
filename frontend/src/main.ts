@@ -131,6 +131,7 @@ const App = {
     const oreumLoadState = ref<OreumLoadState>('loading')
     const oreumLoadMessage = ref('')
     const oreumRetryBusy = ref(false)
+    const oreumRetryButton = ref<HTMLButtonElement | null>(null)
     const status = ref('중앙의 목표 지점으로 이동하면 인증할 수 있어요.')
     const busy = ref(false)
     const measured = ref(false)
@@ -202,6 +203,7 @@ const App = {
         initialUrl.searchParams.delete('login')
         history.replaceState({}, '', `${initialUrl.pathname}${initialUrl.search}${initialUrl.hash}`)
       }
+      await syncNavigationFromUrl()
       const oreumRequest = refreshInitialOreum(false)
       const integrationRequest = fetch('/api/v1/public/integrations')
         .then(async response => { if (response.ok) integrations.value = await response.json() })
@@ -230,7 +232,7 @@ const App = {
         if (profile.value && oreumLoadState.value === 'ready') {
           const historyLoaded = await restoreMemberVerifications()
           if (historyLoaded) resumeAfterAuthentication()
-          else if (readAuthResume()) status.value = '이전 인증 진행 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.'
+          else if (profile.value && readAuthResume()) status.value = '이전 인증 진행 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.'
         }
         await integrationRequest
         if (oreumLoadState.value === 'ready') await loadSelectedOreumMap()
@@ -303,7 +305,7 @@ const App = {
           if (profile.value) {
             const historyLoaded = await restoreMemberVerifications()
             if (historyLoaded) resumeAfterAuthentication()
-            else if (readAuthResume()) status.value = '이전 인증 진행 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.'
+            else if (profile.value && readAuthResume()) status.value = '이전 인증 진행 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.'
           }
           await loadSelectedOreumMap()
         }
@@ -316,6 +318,11 @@ const App = {
             : '네트워크 연결을 확인한 뒤 다시 시도해 주세요.'
       } finally {
         oreumRetryBusy.value = false
+        if (navigationSection.value === 'record') await syncNavigationFromUrl()
+        if (loadRelatedData && oreumLoadState.value !== 'ready') {
+          await nextTick()
+          oreumRetryButton.value?.focus()
+        }
       }
     }
 
@@ -745,6 +752,15 @@ const App = {
         }
         return
       }
+      if (oreumLoadState.value !== 'ready') {
+        recordOpen.value = false
+        navigationStatus.value = oreumLoadState.value === 'loading'
+          ? '오름 정보를 불러온 뒤 인증 기록을 확인할 수 있어요.'
+          : oreumLoadState.value === 'error'
+            ? '오름 정보를 불러오지 못해 인증 기록을 확인할 수 없어요.'
+            : '등록된 오름이 없어 확인할 인증 기록을 선택할 수 없어요.'
+        return
+      }
       if (!activeVerification.value) {
         recordOpen.value = false
         navigationStatus.value = '아직 확인할 인증 기록이 없습니다. 오름 인증을 완료하면 이곳에서 확인할 수 있어요.'
@@ -788,7 +804,7 @@ const App = {
       await syncNavigationFromUrl()
     }
 
-    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, refreshInitialOreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, verificationId, submitted, selectPhotos, submitPhotos, integrations, profile, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton }
+    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, stepOneState, ctaLabel, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadStatus, verificationId, submitted, selectPhotos, submitPhotos, integrations, profile, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton }
   },
   template: `
     <main class="app">
@@ -833,11 +849,11 @@ const App = {
         </section>
         <section v-else-if="oreumLoadState === 'empty'" class="oreum-state oreum-state--message" role="status">
           <span aria-hidden="true">△</span><h1>둘러볼 오름이 아직 없어요</h1><p>등록된 오름이 있는지 다시 찾아보세요.</p>
-          <button type="button" :disabled="oreumRetryBusy" @click="refreshInitialOreum">{{ oreumRetryBusy ? '찾는 중…' : '오름 다시 찾기' }}</button>
+          <button ref="oreumRetryButton" type="button" :disabled="oreumRetryBusy" @click="refreshInitialOreum">{{ oreumRetryBusy ? '찾는 중…' : '오름 다시 찾기' }}</button>
         </section>
         <section v-else-if="oreumLoadState === 'error'" class="oreum-state oreum-state--message" role="alert">
           <span aria-hidden="true">!</span><h1>오름 정보를 불러오지 못했어요</h1><p>{{ oreumLoadMessage }}</p>
-          <button type="button" :disabled="oreumRetryBusy" @click="refreshInitialOreum">{{ oreumRetryBusy ? '불러오는 중…' : '오름 다시 불러오기' }}</button>
+          <button ref="oreumRetryButton" type="button" :disabled="oreumRetryBusy" @click="refreshInitialOreum">{{ oreumRetryBusy ? '불러오는 중…' : '오름 다시 불러오기' }}</button>
         </section>
         <template v-else-if="oreumLoadState === 'ready'">
         <section class="terrain">
