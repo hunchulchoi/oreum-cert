@@ -4,7 +4,7 @@ services:
   app:
     build:
       context: ./backend
-    restart: unless-stopped
+    restart: "no"
     environment:
       DB_HOST: ${DB_HOST}
       DB_PORT: 5432
@@ -30,13 +30,17 @@ services:
       retries: 12
       start_period: 30s
     labels:
+      sablier.enable: "true"
+      sablier.group: oreum-cert
       traefik.enable: "true"
+      traefik.docker.allownonrunning: "true"
       traefik.docker.network: ${TRAEFIK_NETWORK:-traefik_default}
       traefik.http.routers.oreum-cert.rule: Host(`oreum.devfor.link`)
       traefik.http.routers.oreum-cert.priority: "20"
       traefik.http.routers.oreum-cert.entrypoints: websecure
       traefik.http.routers.oreum-cert.tls: "true"
       traefik.http.routers.oreum-cert.tls.certresolver: ${TRAEFIK_CERT_RESOLVER:-letsencrypt}
+      traefik.http.routers.oreum-cert.middlewares: sablier-oreum-cert@file
       traefik.http.services.oreum-cert.loadbalancer.server.port: "8080"
     networks:
       internal:
@@ -49,17 +53,21 @@ services:
   web:
     build:
       context: ./frontend
-    restart: unless-stopped
+    restart: "no"
     depends_on:
       app:
         condition: service_healthy
     labels:
+      sablier.enable: "true"
+      sablier.group: oreum-cert
       traefik.enable: "true"
+      traefik.docker.allownonrunning: "true"
       traefik.docker.network: ${TRAEFIK_NETWORK:-traefik_default}
       traefik.http.routers.oreum-cert-web.rule: Host(`oreum.devfor.link`)
       traefik.http.routers.oreum-cert-web.entrypoints: websecure
       traefik.http.routers.oreum-cert-web.tls: "true"
       traefik.http.routers.oreum-cert-web.tls.certresolver: ${TRAEFIK_CERT_RESOLVER:-letsencrypt}
+      traefik.http.routers.oreum-cert-web.middlewares: sablier-oreum-cert@file
       traefik.http.services.oreum-cert-web.loadbalancer.server.port: "80"
     networks:
       - internal
@@ -75,3 +83,5 @@ networks:
     external: true
     name: ${POSTGRES_NETWORK:-postgres_default}
   minio:
+    external: true
+    name: ${MINIO_NETWORK:-minio_default}

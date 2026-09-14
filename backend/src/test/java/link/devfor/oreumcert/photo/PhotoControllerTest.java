@@ -5,14 +5,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import link.devfor.oreumcert.verification.VerificationRecord;
+import link.devfor.oreumcert.verification.VerificationRecordRepository;
 import link.devfor.oreumcert.verification.VerificationUploadAuthorization;
 import link.devfor.oreumcert.verification.VerificationWorkflowService;
 import link.devfor.oreumcert.verification.VerificationStatus;
 import link.devfor.oreumcert.auth.CurrentActor;
 import link.devfor.oreumcert.member.MemberRole;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -115,6 +120,51 @@ class PhotoControllerTest {
 
         assertThat(controller.thumbnailAccessLink(member(), verificationId, photoId).url())
                 .isEqualTo("https://storage.example/thumbnail-signed");
+    }
+
+    @Test
+    void allowsIdempotentPhotoUploadRetryWhenVerificationIsAlreadyInReviewPending() throws Exception {
+        var verificationRepo = mock(VerificationRecordRepository.class);
+        var verificationId = UUID.randomUUID();
+        var record = VerificationRecord.create("starter", UUID.randomUUID(), Instant.EPOCH);
+        record.transitionTo(VerificationStatus.PROCESSING, null, Instant.EPOCH);
+        record.transitionTo(VerificationStatus.REVIEW_PENDING, null, Instant.EPOCH);
+        when(verificationRepo.findById(verificationId)).thenReturn(Optional.of(record));
+
+        var authorization = new VerificationUploadAuthorization(verificationRepo);
+        var uploads = mock(PhotoUploadService.class);
+        when(uploads.existingBatchCountIfEquivalent(eq(verificationId), anyList())).thenReturn(1);
+
+        var controller = new PhotoController(uploads, mock(PhotoAccessService.class), authorization, mock(VerificationWorkflowService.class));
+        var image = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", image);
+        var file = new MockMultipartFile("files", "trail.png", "image/png", image.toByteArray());
+
+        var response = controller.upload(member(), verificationId, List.of(file), 1);
+        assertThat(response.uploadedCount()).isEqualTo(1);
+    }
+
+    @Test
+    void propagatesConflictWhenRetryHasDifferentPhotosForReviewPendingVerification() throws Exception {
+        var verificationRepo = mock(VerificationRecordRepository.class);
+        var verificationId = UUID.randomUUID();
+        var record = VerificationRecord.create("starter", UUID.randomUUID(), Instant.EPOCH);
+        record.transitionTo(VerificationStatus.PROCESSING, null, Instant.EPOCH);
+        record.transitionTo(VerificationStatus.REVIEW_PENDING, null, Instant.EPOCH);
+        when(verificationRepo.findById(verificationId)).thenReturn(Optional.of(record));
+
+        var authorization = new VerificationUploadAuthorization(verificationRepo);
+        var uploads = mock(PhotoUploadService.class);
+        when(uploads.existingBatchCountIfEquivalent(eq(verificationId), anyList()))
+                .thenThrow(new PhotoUploadConflictException());
+
+        var controller = new PhotoController(uploads, mock(PhotoAccessService.class), authorization, mock(VerificationWorkflowService.class));
+        var image = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", image);
+        var file = new MockMultipartFile("files", "trail.png", "image/png", image.toByteArray());
+
+        assertThatThrownBy(() -> controller.upload(member(), verificationId, List.of(file), 1))
+                .isInstanceOf(PhotoUploadConflictException.class);
     }
     private static CurrentActor member() { return new CurrentActor("starter", MemberRole.MEMBER, false); }
 }
