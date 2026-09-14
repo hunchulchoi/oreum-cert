@@ -34,20 +34,21 @@ async function mockInitialOreum(page: Page, oreum = OREUM_A) {
   }))
 }
 
-test('lists search results with truthful fields and selects another oreum for detail and API targets', async ({ page }) => {
-  await mockSession(page)
-  await mockInitialOreum(page)
-  const challengeUrls: string[] = []
+async function mockSearchList(page: Page, items: Array<typeof OREUM_A>) {
   await page.route('**/api/v1/oreums?**', async (route: Route) => {
     const url = new URL(route.request().url())
     if (!url.searchParams.has('query')) return route.fallback()
     return route.fulfill({
-      json: {
-        items: [OREUM_A, OREUM_B],
-        page: 0, size: 20, totalItems: 2, totalPages: 1,
-      },
+      json: { items, page: 0, size: 20, totalItems: items.length, totalPages: items.length ? 1 : 0 },
     })
   })
+}
+
+test('lists search results with point details and selects another oreum for detail and API targets', async ({ page }) => {
+  await mockSession(page)
+  await mockInitialOreum(page)
+  const challengeUrls: string[] = []
+  await mockSearchList(page, [OREUM_A, OREUM_B])
   await page.route(`**/api/v1/oreums/${OREUM_B.id}`, route => route.fulfill({
     json: detailFor(OREUM_B, '서부 가상 정상', 80),
   }))
@@ -83,7 +84,8 @@ test('lists search results with truthful fields and selects another oreum for de
   await expect(results.getByText('제주 서부')).toBeVisible()
   await expect(results.getByText('보통')).toBeVisible()
   await expect(results.getByText('가상 오름').first()).toBeVisible()
-  await expect(results.getByText(/인증 지점/)).toHaveCount(0)
+  await expect(results.getByText('검수오름A 가상 정상 · 인증 반경 100m')).toBeVisible()
+  await expect(results.getByText('서부 가상 정상 · 인증 반경 80m')).toBeVisible()
 
   await results.getByRole('button', { name: /검수오름B/ }).click()
   await expect(page.getByRole('heading', { name: OREUM_B.name })).toBeVisible()
@@ -93,6 +95,23 @@ test('lists search results with truthful fields and selects another oreum for de
   await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
   await expect.poll(() => challengeUrls.some(url => url.includes(`/oreums/${OREUM_B.id}/`))).toBe(true)
+})
+
+test('shows truthful point failure on search results while keeping selection available', async ({ page }) => {
+  await mockSession(page)
+  await mockInitialOreum(page)
+  await mockSearchList(page, [OREUM_A, OREUM_B])
+  await page.route(`**/api/v1/oreums/${OREUM_B.id}`, route => route.fulfill({ status: 500 }))
+
+  await page.goto('/')
+  await page.getByRole('searchbox', { name: '오름 검색' }).fill('검수')
+  await page.getByRole('button', { name: '오름 검색' }).click()
+
+  const results = page.getByRole('list', { name: '오름 검색 결과' })
+  await expect(results.getByText('인증지점 정보를 불러오지 못함')).toBeVisible()
+  await results.getByRole('button', { name: /검수오름B/ }).click()
+  await expect(page.getByRole('heading', { name: OREUM_B.name })).toBeVisible()
+  await expect(page.locator('.oreum-record dd', { hasText: '실제 인증 지점 정보 미제공' })).toBeVisible()
 })
 
 test('shows distinct loading empty error and retry states for search', async ({ page }) => {
@@ -118,6 +137,9 @@ test('shows distinct loading empty error and retry states for search', async ({ 
       json: { items: [OREUM_B], page: 0, size: 20, totalItems: 1, totalPages: 1 },
     })
   })
+  await page.route(`**/api/v1/oreums/${OREUM_B.id}`, route => route.fulfill({
+    json: detailFor(OREUM_B, '서부 가상 정상', 80),
+  }))
 
   await page.goto('/')
   await page.getByRole('searchbox', { name: '오름 검색' }).fill('없는오름')
@@ -135,18 +157,13 @@ test('shows distinct loading empty error and retry states for search', async ({ 
   await expect(page.getByRole('heading', { name: '둘러볼 오름이 아직 없어요' })).toHaveCount(0)
   await page.getByRole('button', { name: '검색 다시 시도' }).click()
   await expect(page.getByRole('button', { name: /검수오름B/ })).toBeVisible()
+  await expect(page.getByText('서부 가상 정상 · 인증 반경 80m')).toBeVisible()
 })
 
 test('warns before switching oreum and resets only after confirmation', async ({ page }) => {
   await mockSession(page)
   await mockInitialOreum(page)
-  await page.route('**/api/v1/oreums?**', async route => {
-    const url = new URL(route.request().url())
-    if (!url.searchParams.has('query')) return route.fallback()
-    return route.fulfill({
-      json: { items: [OREUM_A, OREUM_B], page: 0, size: 20, totalItems: 2, totalPages: 1 },
-    })
-  })
+  await mockSearchList(page, [OREUM_A, OREUM_B])
   await page.route(`**/api/v1/oreums/${OREUM_B.id}`, route => route.fulfill({
     json: detailFor(OREUM_B, '서부 가상 정상', 80),
   }))
@@ -189,4 +206,139 @@ test('warns before switching oreum and resets only after confirmation', async ({
   await expect(page.getByRole('heading', { name: OREUM_B.name })).toBeVisible()
   await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /GPS 위치 확인 시작/ })).toBeVisible()
+})
+
+test('traps focus in the oreum switch dialog and restores the opener', async ({ page }) => {
+  await mockSession(page)
+  await mockInitialOreum(page)
+  await mockSearchList(page, [OREUM_A, OREUM_B])
+  await page.route(`**/api/v1/oreums/${OREUM_B.id}`, route => route.fulfill({
+    json: detailFor(OREUM_B, '서부 가상 정상', 80),
+  }))
+  await page.route(`**/api/v1/oreums/${OREUM_A.id}/location-challenges`, route =>
+    route.fulfill({ json: { id: 'challenge-a', nonce: 'nonce-a' } }))
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (success: PositionCallback) => success({
+          coords: { latitude: 33.4, longitude: 126.5, accuracy: 10, altitude: null, altitudeAccuracy: null, heading: null, speed: null },
+          timestamp: Date.now(),
+        } as GeolocationPosition),
+      },
+    })
+  })
+  await page.route('**/api/v1/location-decisions', route => route.fulfill({
+    json: { verdict: 'QUALIFIED', distanceBucketMeters: 10, accuracyBucketMeters: 10 },
+  }))
+
+  await page.goto('/')
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
+  await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
+  await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeVisible()
+
+  await page.getByRole('searchbox', { name: '오름 검색' }).fill('검수')
+  await page.getByRole('button', { name: '오름 검색' }).click()
+  const switchTarget = page.getByRole('button', { name: /검수오름B/ })
+  await switchTarget.click()
+
+  const dialog = page.getByRole('dialog', { name: '오름 변경 확인' })
+  const cancel = dialog.getByRole('button', { name: '변경 취소' })
+  const confirm = dialog.getByRole('button', { name: '오름 변경하고 초기화' })
+  await expect(cancel).toBeFocused()
+
+  await page.keyboard.press('Tab')
+  await expect(confirm).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(cancel).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(confirm).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(switchTarget).toBeFocused()
+  await expect(page.getByRole('heading', { name: OREUM_A.name })).toBeVisible()
+})
+
+test('ignores delayed A GPS and detail responses after switching to B', async ({ page }) => {
+  await mockSession(page)
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [OREUM_A] } }))
+
+  let releaseADetail!: () => void
+  const aDetailGate = new Promise<void>(resolve => { releaseADetail = resolve })
+  let aDetailServes = 0
+  await page.route(`**/api/v1/oreums/${OREUM_A.id}`, async route => {
+    aDetailServes += 1
+    if (aDetailServes === 1) {
+      await aDetailGate
+      return route.fulfill({ json: detailFor(OREUM_A, '지연된 A 정상', 50) })
+    }
+    return route.fulfill({ json: detailFor(OREUM_A, '검수오름A 가상 정상', 100) })
+  })
+  await page.route(`**/api/v1/oreums/${OREUM_B.id}`, route => route.fulfill({
+    json: detailFor(OREUM_B, '서부 가상 정상', 80),
+  }))
+  await mockSearchList(page, [OREUM_A, OREUM_B])
+
+  let releaseChallenge!: () => void
+  const challengeGate = new Promise<void>(resolve => { releaseChallenge = resolve })
+  const challengeUrls: string[] = []
+  await page.route(`**/api/v1/oreums/${OREUM_A.id}/location-challenges`, async route => {
+    challengeUrls.push(route.request().url())
+    await challengeGate
+    return route.fulfill({ json: { id: 'challenge-a-late', nonce: 'nonce-a-late' } })
+  })
+  await page.route(`**/api/v1/oreums/${OREUM_B.id}/location-challenges`, route => {
+    challengeUrls.push(route.request().url())
+    return route.fulfill({ json: { id: 'challenge-b', nonce: 'nonce-b' } })
+  })
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (success: PositionCallback) => success({
+          coords: { latitude: 33.4, longitude: 126.5, accuracy: 10, altitude: null, altitudeAccuracy: null, heading: null, speed: null },
+          timestamp: Date.now(),
+        } as GeolocationPosition),
+      },
+    })
+  })
+  let decisionCount = 0
+  await page.route('**/api/v1/location-decisions', route => {
+    decisionCount += 1
+    return route.fulfill({
+      json: { verdict: 'QUALIFIED', distanceBucketMeters: 10, accuracyBucketMeters: 10 },
+    })
+  })
+
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: OREUM_A.name })).toBeVisible()
+  await expect(page.locator('.oreum-record dd', { hasText: '실제 인증 지점 정보 미제공' })).toBeVisible()
+
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
+  await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
+  await expect(page.getByRole('button', { name: /GPS 위치 측정 중/ })).toBeVisible()
+
+  await page.getByRole('searchbox', { name: '오름 검색' }).fill('검수')
+  await page.getByRole('button', { name: '오름 검색' }).click()
+  await page.getByRole('button', { name: /검수오름B/ }).click()
+  await page.getByRole('dialog', { name: '오름 변경 확인' }).getByRole('button', { name: '오름 변경하고 초기화' }).click()
+
+  await expect(page.getByRole('heading', { name: OREUM_B.name })).toBeVisible()
+  await expect(page.locator('.oreum-record dd', { hasText: '서부 가상 정상 · 인증 반경 80m' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /GPS 위치 확인 시작/ })).toBeVisible()
+
+  releaseADetail()
+  releaseChallenge()
+  await page.waitForTimeout(200)
+
+  await expect(page.getByRole('heading', { name: OREUM_B.name })).toBeVisible()
+  await expect(page.locator('.oreum-record dd', { hasText: '서부 가상 정상 · 인증 반경 80m' })).toBeVisible()
+  await expect(page.getByText('지연된 A 정상')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toHaveCount(0)
+  expect(decisionCount).toBe(0)
+
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
+  await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
+  await expect.poll(() => challengeUrls.filter(url => url.includes(`/oreums/${OREUM_B.id}/`)).length).toBeGreaterThan(0)
+  await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeVisible()
 })

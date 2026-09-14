@@ -293,11 +293,16 @@
 }
 
 .oreum-discovery__item em,
-.oreum-discovery__item small {
+.oreum-discovery__item small,
+.oreum-discovery__point {
   color: #aeb4b5;
   font-style: normal;
   font-weight: 400;
   word-break: keep-all;
+}
+
+.oreum-discovery__point {
+  font-size: 13px;
 }
 
 .oreum-switch-actions {
