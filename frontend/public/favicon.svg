@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">OREUM CERT</title>
+  <defs><linearGradient id="mountain" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#70edf4"/><stop offset="1" stop-color="#42ddeb"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="#181b1c"/>
+  <circle cx="32" cy="32" r="24" fill="#1b2122" stroke="#f87828" stroke-width="3"/>
+  <circle cx="32" cy="32" r="17" fill="none" stroke="#586466" stroke-width="1" stroke-dasharray="2 3"/>
+  <path d="M32 10v6M32 48v6M10 32h6M48 32h6" stroke="#f3f3f3" stroke-width="2" stroke-linecap="round"/>
+  <path d="M18 40 28 24l7 9 5-5 8 12Z" fill="url(#mountain)"/>
+  <path d="m28 24 7 9 5-5" fill="none" stroke="#d7fbfc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="32" cy="42" r="4" fill="#f87828" stroke="#1b2122" stroke-width="2"/>
+</svg>

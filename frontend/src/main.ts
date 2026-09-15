@@ -1,6 +1,7 @@
 import { computed, createApp, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import './style.css'
 import './hero-adjust.css'
+import './logo.css'
 
 type Oreum = { id: string; name: string; region: string; difficulty: string; altitudeMeters: number; summary: string; synthetic: boolean }
 type DiscoveryItem = Oreum & {
@@ -1190,7 +1191,7 @@ const App = {
       </div>
       <section class="hero-frame">
         <header class="header">
-          <div class="header-brand"><strong>OREUM CERT</strong><p>오름 인증 흐름을 체험하는 데모</p></div>
+          <div class="header-brand"><img src="/assets/oreum-cert-logo.svg" width="336" height="72" alt="OREUM CERT"><p>오름 인증 흐름을 체험하는 데모</p></div>
           <aside class="demo-disclosure" role="note" aria-label="데모 안내"><b>합성 데이터 데모</b><span>실제 탐방·안전 안내가 아닙니다.</span></aside>
           <div class="demo">
             <template v-if="profile"><span class="member-name">{{ profile.displayName || profile.userRef }} 님</span><button class="logout" type="button" :disabled="logoutBusy" @click="logout">{{ logoutBusy ? '로그아웃 중…' : '로그아웃' }}</button><span v-if="logoutStatus" class="logout-status" role="status">{{ logoutStatus }}</span></template>
