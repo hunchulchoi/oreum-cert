@@ -44,7 +44,7 @@ public class MemberAvatarService {
         storage.put(key, sanitized.contentType(), sanitized.bytes().length, new ByteArrayInputStream(sanitized.bytes()));
         try {
             member.updateAvatar(key, sanitized.contentType(), now);
-            if (previous != null) scheduleReplacementCleanup(previous, key);
+            scheduleReplacementCleanup(previous, key);
         } catch (RuntimeException failure) {
             deleteQuietly(key);
             throw failure;
@@ -82,13 +82,13 @@ public class MemberAvatarService {
 
     private void scheduleReplacementCleanup(String previous, String created) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            storage.delete(previous);
+            if (previous != null) storage.delete(previous);
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                deleteQuietly(previous);
+                if (previous != null) deleteQuietly(previous);
             }
 
             @Override
