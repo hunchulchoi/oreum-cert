@@ -37,8 +37,15 @@ public class MemberAvatarService {
                 ImageSanitizer.extensionFor(sanitized.contentType()));
         var previous = member.getAvatarObjectKey();
         storage.put(key, sanitized.contentType(), sanitized.bytes().length, new ByteArrayInputStream(sanitized.bytes()));
-        deleteStale(previous, key);
-        member.updateAvatar(key, sanitized.contentType(), now);
+        try {
+            deleteStale(previous, key);
+            member.updateAvatar(key, sanitized.contentType(), now);
+        } catch (RuntimeException failure) {
+            try {
+                storage.delete(key);
+            } catch (RuntimeException ignored) { }
+            throw failure;
+        }
         return member;
     }
 

@@ -123,6 +123,12 @@ class MemberAvatarServiceTest {
 
         assertThatThrownBy(() -> service.upload("starter", "image/png", png(), Instant.EPOCH))
                 .isInstanceOf(IllegalStateException.class);
+
+        var deleted = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(storage, org.mockito.Mockito.times(2)).delete(deleted.capture());
+        assertThat(deleted.getAllValues().get(0)).isEqualTo("private/avatars/starter/old.png");
+        assertThat(deleted.getAllValues().get(1)).startsWith("private/avatars/starter/")
+                .isNotEqualTo("private/avatars/starter/old.png");
     }
 
     @Test
