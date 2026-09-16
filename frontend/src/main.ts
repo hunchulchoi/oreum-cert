@@ -207,6 +207,7 @@ const App = {
     const profileBusy = ref(false)
     const profileStatus = ref('')
     const avatarUrl = ref<string | null>(null)
+    const avatarFailedUrl = ref<string | null>(null)
     const profileNameInput = ref<HTMLInputElement | null>(null)
     const profilePhotoInput = ref<HTMLInputElement | null>(null)
     const profileSetupCloseButton = ref<HTMLButtonElement | null>(null)
@@ -868,6 +869,16 @@ const App = {
       }
     }
 
+    function refreshAvatarLink() {
+      const failed = avatarUrl.value
+      if (!failed || failed === avatarFailedUrl.value) {
+        avatarUrl.value = null
+        return
+      }
+      avatarFailedUrl.value = failed
+      void loadAvatarUrl()
+    }
+
     async function openProfileSetup() {
       if (profileBusy.value) return
       profileSetupTrigger.value = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -879,6 +890,7 @@ const App = {
     }
 
     async function closeProfileSetup() {
+      if (profileBusy.value) return
       profileSetupOpen.value = false
       clearProfilePhoto()
       await nextTick()
@@ -919,6 +931,7 @@ const App = {
       profileBusy.value = true
       profileStatus.value = ''
       const generation = sessionGeneration
+      const photoFile = profilePhoto.value
       try {
         const profileResponse = await fetch('/api/v1/me/profile', {
           method: 'PATCH',
@@ -935,9 +948,9 @@ const App = {
           return
         }
         let latest = await profileResponse.json() as Profile
-        if (profilePhoto.value) {
+        if (photoFile) {
           const form = new FormData()
-          form.append('file', profilePhoto.value)
+          form.append('file', photoFile)
           const avatarResponse = await fetch('/api/v1/me/avatar', { method: 'POST', body: form })
           if (avatarResponse.status === 401) {
             profileSetupOpen.value = false
@@ -953,7 +966,10 @@ const App = {
         }
         if (generation !== sessionGeneration) return
         profile.value = latest
-        if (latest.hasAvatar) await loadAvatarUrl()
+        if (latest.hasAvatar) {
+          avatarFailedUrl.value = null
+          await loadAvatarUrl()
+        }
         profileSetupOpen.value = false
         clearProfilePhoto()
         await nextTick()
@@ -962,6 +978,32 @@ const App = {
         profileStatus.value = '프로필을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
       } finally {
         if (generation === sessionGeneration) profileBusy.value = false
+      }
+    }
+
+    async function removeAvatar() {
+      if (profileBusy.value || !profile.value?.hasAvatar) return
+      profileBusy.value = true
+      profileStatus.value = ''
+      try {
+        const response = await fetch('/api/v1/me/avatar', { method: 'DELETE' })
+        if (response.status === 401) {
+          profileSetupOpen.value = false
+          showSessionExpired()
+          return
+        }
+        if (!response.ok) {
+          profileStatus.value = '프로필 사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+          return
+        }
+        profile.value = { ...profile.value, hasAvatar: false }
+        avatarUrl.value = null
+        avatarFailedUrl.value = null
+        profileStatus.value = '프로필 사진을 삭제했습니다.'
+      } catch {
+        profileStatus.value = '프로필 사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+      } finally {
+        profileBusy.value = false
       }
     }
 
@@ -1331,7 +1373,7 @@ const App = {
       await syncNavigationFromUrl()
     }
 
-    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, discoveryQuery, discoveryItems, discoveryState, discoveryMessage, discoveryBusy, discoveryRetryButton, searchOreums, requestOreumSelection, oreumSwitchOpen, oreumSwitchCancelButton, cancelOreumSwitch, confirmOreumSwitch, status, busy, measured, verdict, outOfRange, distanceBucket, radiusMeters, photoInput, cameraInput, photoSection, photoHeading, primaryActionButton, receiptHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, locationStageTitle, resultAnnouncement, stepOneState, stepTwoState, ctaLabel, canStartCertification, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, integrationsResolved, profile, profileResolved, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, receiptRefreshBusy, retryReceiptStatus, reviewStatusLabel, receiptHeadline, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, progress, recordOpen, recordCloseButton, recordAction, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton, restartCertification, profileSetupOpen, profileName, profilePhoto, profilePhotoPreview, profileBusy, profileStatus, avatarUrl, profileNameInput, profilePhotoInput, profileSetupCloseButton, openProfileSetup, closeProfileSetup, selectProfilePhoto, saveProfile }
+    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, discoveryQuery, discoveryItems, discoveryState, discoveryMessage, discoveryBusy, discoveryRetryButton, searchOreums, requestOreumSelection, oreumSwitchOpen, oreumSwitchCancelButton, cancelOreumSwitch, confirmOreumSwitch, status, busy, measured, verdict, outOfRange, distanceBucket, radiusMeters, photoInput, cameraInput, photoSection, photoHeading, primaryActionButton, receiptHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, locationStageTitle, resultAnnouncement, stepOneState, stepTwoState, ctaLabel, canStartCertification, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, integrationsResolved, profile, profileResolved, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, receiptRefreshBusy, retryReceiptStatus, reviewStatusLabel, receiptHeadline, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, progress, recordOpen, recordCloseButton, recordAction, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton, restartCertification, profileSetupOpen, profileName, profilePhoto, profilePhotoPreview, profileBusy, profileStatus, avatarUrl, profileNameInput, profilePhotoInput, profileSetupCloseButton, openProfileSetup, closeProfileSetup, selectProfilePhoto, saveProfile, removeAvatar, refreshAvatarLink }
   },
   template: `
     <main class="app">
@@ -1374,7 +1416,7 @@ const App = {
       <div v-if="profileSetupOpen" class="permission-modal" role="dialog" aria-modal="true" aria-labelledby="profile-setup-title">
         <div class="permission-modal__backdrop" @click="closeProfileSetup"></div>
         <section class="permission-modal__panel" @keydown.esc="closeProfileSetup" @keydown.tab="trapPermissionModalFocus">
-          <button ref="profileSetupCloseButton" class="permission-modal__close" type="button" aria-label="프로필 설정 닫기" @click="closeProfileSetup">×</button>
+          <button ref="profileSetupCloseButton" class="permission-modal__close" type="button" aria-label="프로필 설정 닫기" :disabled="profileBusy" @click="closeProfileSetup">×</button>
           <h2 id="profile-setup-title">프로필 설정</h2>
           <p class="permission-modal__summary">오름 인증에 사용할 닉네임과 사진을 등록해 주세요.</p>
           <div class="profile-setup">
@@ -1383,9 +1425,10 @@ const App = {
             <label class="profile-setup__label" for="profile-photo">프로필 사진</label>
             <div class="profile-setup__photo">
               <img v-if="profilePhotoPreview" :src="profilePhotoPreview" alt="선택한 프로필 사진 미리보기">
-              <img v-else-if="avatarUrl" :src="avatarUrl" alt="현재 프로필 사진">
+              <img v-else-if="avatarUrl" :src="avatarUrl" alt="현재 프로필 사진" @error="refreshAvatarLink">
               <span v-else class="profile-setup__placeholder" aria-hidden="true">▣</span>
               <input id="profile-photo" ref="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" :disabled="profileBusy" @change="selectProfilePhoto">
+              <button v-if="profile?.hasAvatar && !profilePhoto" type="button" class="profile-setup__remove" :disabled="profileBusy" @click="removeAvatar">사진 삭제</button>
             </div>
             <p class="profile-setup__hint">JPEG · PNG · WebP / 10MB 이하. 위치 정보(EXIF)는 저장 전 제거됩니다.</p>
             <p v-if="profileStatus" class="profile-setup__status" role="status">{{ profileStatus }}</p>
@@ -1401,7 +1444,7 @@ const App = {
           <div class="header-brand"><img src="/assets/oreum-cert-logo.svg" width="336" height="72" alt="OREUM CERT"><p>오름 인증 흐름을 체험하는 데모</p></div>
           <aside class="demo-disclosure" role="note" aria-label="데모 안내"><b>합성 데이터 데모</b><span>실제 탐방·안전 안내가 아닙니다.</span></aside>
           <div class="demo">
-            <template v-if="profile"><img v-if="avatarUrl" class="member-avatar" :src="avatarUrl" alt="프로필 사진"><span class="member-name">{{ profile.displayName || profile.userRef }} 님</span><button class="profile-edit" type="button" @click="openProfileSetup">프로필 설정</button><button class="logout" type="button" :disabled="logoutBusy" @click="logout">{{ logoutBusy ? '로그아웃 중…' : '로그아웃' }}</button><span v-if="logoutStatus" class="logout-status" role="status">{{ logoutStatus }}</span></template>
+            <template v-if="profile"><img v-if="avatarUrl" class="member-avatar" :src="avatarUrl" alt="프로필 사진" @error="refreshAvatarLink"><span class="member-name">{{ profile.displayName || profile.userRef }} 님</span><button class="profile-edit" type="button" @click="openProfileSetup">프로필 설정</button><button class="logout" type="button" :disabled="logoutBusy" @click="logout">{{ logoutBusy ? '로그아웃 중…' : '로그아웃' }}</button><span v-if="logoutStatus" class="logout-status" role="status">{{ logoutStatus }}</span></template>
             <a v-else-if="profileResolved && integrations?.kakao.oauthEnabled" class="kakao-login" href="/api/v1/auth/kakao">카카오로 시작하기</a>
           </div>
         </header>
