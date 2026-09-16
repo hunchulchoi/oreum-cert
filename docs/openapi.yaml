@@ -84,6 +84,51 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ProfileResponse' }
         '401': { $ref: '#/components/responses/Problem' }
+  /me/avatar:
+    post:
+      operationId: uploadMyAvatar
+      summary: Register or replace the current member's profile photo
+      description: Accepts one JPEG, PNG, or WebP image up to 10MB and 20MP. The image is sanitized (EXIF removed) and stored in the private bucket; the previous object is deleted.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Updated current member profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfileResponse' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteMyAvatar
+      summary: Remove the current member's profile photo
+      responses:
+        '204': { description: Profile photo removed; safe to call when none exists }
+        '401': { $ref: '#/components/responses/Problem' }
+  /me/avatar/access-link:
+    get:
+      operationId: getMyAvatarAccessLink
+      summary: Issue a short-lived private link for the current member's profile photo
+      responses:
+        '200':
+          description: Pre-signed URL valid for up to 120 seconds
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: { type: string, format: uri }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /me:
     delete:
       operationId: withdrawMyAccount
@@ -541,11 +586,12 @@ components:
         providerSubject: { type: string, minLength: 1, maxLength: 255 }
     LoginResponse:
       type: object
-      required: [userRef, role, demo]
+      required: [userRef, role, demo, hasAvatar]
       properties:
         userRef: { type: string }
         role: { type: string, enum: [MEMBER, ADMIN] }
         demo: { type: boolean, enum: [true] }
+        hasAvatar: { type: boolean }
     ProfileUpdateRequest:
       type: object
       required: [displayName]
@@ -553,11 +599,12 @@ components:
         displayName: { type: string, minLength: 1, maxLength: 100 }
     ProfileResponse:
       type: object
-      required: [userRef, role]
+      required: [userRef, role, hasAvatar]
       properties:
         userRef: { type: string }
         role: { type: string, enum: [MEMBER, ADMIN] }
         displayName: { type: string, nullable: true }
+        hasAvatar: { type: boolean }
     OreumSummary:
       type: object
       required: [id, slug, name, region, difficulty, theme, summary, altitudeMeters, synthetic]

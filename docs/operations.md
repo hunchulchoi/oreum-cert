@@ -47,6 +47,7 @@ pg_restore -h "$RESTORE_DB_HOST" -p "$RESTORE_DB_PORT" -U "$RESTORE_DB_USER" -d 
 ## 보존 정책
 
 - 비공개 데모 사진과 연결된 사진 메타데이터: 7일 뒤 정리
+- 프로필 사진(`private/avatars/`): 만료 없음. 교체·삭제·회원 탈퇴 시 이전 객체를 즉시 정리
 - 비식별 인증 감사 이력: 30일 뒤 정리
 - 원본 GPS 위도·경도: 일반 데이터베이스에 저장하지 않음
 
