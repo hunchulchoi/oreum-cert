@@ -307,6 +307,34 @@ test('retains the resume marker when verification history is temporarily unavail
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('oreum.auth-resume') ?? '{}'))).toEqual({ step: 'PHOTO', verificationId: 'verification-1' })
 })
 
+test('ignores verification history that resolves after session expiry', async ({ page }) => {
+  await stubBase(page, 200)
+  let release!: () => void
+  await page.route('**/api/v1/me/verifications', route => new Promise<void>(resolve => {
+    release = () => {
+      route.fulfill({ json: [{
+        verificationId: 'verification-1', oreumId: 'oreum-1', status: 'REVIEW_PENDING', reason: null,
+        updatedAt: '2026-09-14T08:00:00Z',
+        location: { verdict: 'QUALIFIED', distanceBucketMeters: 20 },
+        album: { photos: [{ photoId: 'photo-1', cover: true, contentType: 'image/jpeg' }] },
+      }] })
+      resolve()
+    }
+  }))
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'granted' }) } })
+  })
+  await page.route('**/api/v1/oreums/oreum-1/location-challenges', route => route.fulfill({ status: 401 }))
+  await page.goto('/')
+
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
+  await expect(page.getByText('로그인 세션이 만료되었습니다. 선택한 오름에서 다시 로그인해 주세요.')).toBeVisible()
+
+  release()
+  await expect.poll(() => page.evaluate(() => document.querySelector('.receipt') !== null), { timeout: 1000 }).toBe(false)
+  await expect(page.getByRole('link', { name: '카카오 로그인하고 인증 시작' })).toBeVisible()
+})
+
 test('recognizes an expired previously authenticated session on reload', async ({ page }) => {
   await page.addInitScript(key => sessionStorage.setItem(key, 'true'), AUTHENTICATED_SESSION_MARKER)
   await stubBase(page)

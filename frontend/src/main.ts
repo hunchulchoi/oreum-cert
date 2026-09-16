@@ -243,9 +243,9 @@ const App = {
           ? '데모 위치 판정을 시작해 주세요.'
           : '인증 지점에서 위치를 확인해 주세요.')
     const resultAnnouncement = computed(() => {
-      if (outOfRange.value) return `인증 범위 밖입니다. ${status.value}`
-      if (!measured.value) return `데모 위치 판정 측정 전. ${status.value}`
       const distance = distanceBucket.value === null ? '' : ` 거리 약 ${distanceBucket.value}미터.`
+      if (outOfRange.value) return `인증 범위 밖입니다.${distance} ${status.value}`
+      if (!measured.value) return `데모 위치 판정 측정 전. ${status.value}`
       return verdict.value === 'QUALIFIED'
         ? `데모 위치 판정 적합.${distance}`
         : `데모 위치 판정 검토 필요.${distance} 현장 사진을 첨부해 주세요.`
@@ -483,6 +483,7 @@ const App = {
           sessionStorage.setItem(AUTH_RESUME_MARKER, JSON.stringify(resume))
         }
       } catch { /* Resume guidance is best effort when storage is unavailable. */ }
+      sessionGeneration += 1
       resetCertificationProgress()
       clearAuthenticatedSessionMarker()
       profile.value = null
@@ -723,6 +724,7 @@ const App = {
       const map = kakaoMap.value
       const position = measuredPosition.value
       if (!maps || !map || !position || !mapLocation.value) return
+      measuredOverlays.forEach(overlay => overlay.setMap(null))
       const point = new maps.LatLng(position.latitude, position.longitude)
       measuredOverlays = [
         new maps.CustomOverlay({ position: point, content: '<span class="map-user-dot" title="내 측정 위치"></span>', xAnchor: 0.5, yAnchor: 0.5 }),
