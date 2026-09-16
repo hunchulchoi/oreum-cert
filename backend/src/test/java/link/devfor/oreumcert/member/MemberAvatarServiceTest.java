@@ -111,6 +111,36 @@ class MemberAvatarServiceTest {
     }
 
     @Test
+    void propagatesStorageDeleteFailureWhenReplacingAnAvatar() throws Exception {
+        var members = mock(MemberRepository.class);
+        var storage = mock(MinioPrivatePhotoStorage.class);
+        var member = Member.active("starter", Instant.EPOCH);
+        member.updateAvatar("private/avatars/starter/old.png", "image/png", Instant.EPOCH);
+        when(members.findByUserRef("starter")).thenReturn(Optional.of(member));
+        org.mockito.Mockito.doThrow(new IllegalStateException("minio unavailable"))
+                .when(storage).delete("private/avatars/starter/old.png");
+        var service = new MemberAvatarService(members, storage);
+
+        assertThatThrownBy(() -> service.upload("starter", "image/png", png(), Instant.EPOCH))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void propagatesStorageDeleteFailureWhenRemovingAnAvatar() {
+        var members = mock(MemberRepository.class);
+        var storage = mock(MinioPrivatePhotoStorage.class);
+        var member = Member.active("starter", Instant.EPOCH);
+        member.updateAvatar("private/avatars/starter/a.png", "image/png", Instant.EPOCH);
+        when(members.findByUserRef("starter")).thenReturn(Optional.of(member));
+        org.mockito.Mockito.doThrow(new IllegalStateException("minio unavailable"))
+                .when(storage).delete("private/avatars/starter/a.png");
+        var service = new MemberAvatarService(members, storage);
+
+        assertThatThrownBy(() -> service.remove("starter", Instant.EPOCH))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void requiresAnExistingMember() {
         var members = mock(MemberRepository.class);
         var service = new MemberAvatarService(members, mock(MinioPrivatePhotoStorage.class));

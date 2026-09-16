@@ -37,8 +37,8 @@ public class MemberAvatarService {
                 ImageSanitizer.extensionFor(sanitized.contentType()));
         var previous = member.getAvatarObjectKey();
         storage.put(key, sanitized.contentType(), sanitized.bytes().length, new ByteArrayInputStream(sanitized.bytes()));
+        deleteStale(previous, key);
         member.updateAvatar(key, sanitized.contentType(), now);
-        deleteQuietly(previous, key);
         return member;
     }
 
@@ -56,8 +56,8 @@ public class MemberAvatarService {
     public Member remove(String userRef, Instant now) {
         var member = requireUsable(userRef);
         var previous = member.getAvatarObjectKey();
+        deleteStale(previous, null);
         member.clearAvatar(now);
-        deleteQuietly(previous, null);
         return member;
     }
 
@@ -70,11 +70,9 @@ public class MemberAvatarService {
         return member;
     }
 
-    private void deleteQuietly(String previous, String keep) {
+    private void deleteStale(String previous, String keep) {
         if (previous == null || previous.equals(keep)) return;
-        try {
-            storage.delete(previous);
-        } catch (RuntimeException ignored) { }
+        storage.delete(previous);
     }
 
     private static String safeSegment(String userRef) {

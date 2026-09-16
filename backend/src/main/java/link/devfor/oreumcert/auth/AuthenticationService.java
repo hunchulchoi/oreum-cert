@@ -66,11 +66,13 @@ public class AuthenticationService {
             var member = members.findByUserRef(existing.get().getUserRef())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "카카오 계정 매핑이 유효하지 않습니다."));
             requireUsable(member);
-            if (displayName != null && !displayName.isBlank()) member.updateDisplayName(displayName.trim(), now);
+            if (member.getDisplayName() == null || member.getDisplayName().isBlank()) {
+                applyKakaoDisplayName(member, displayName, now);
+            }
             return Principal.from(member);
         }
         var member = members.save(Member.active(kakaoUserRef(subject), now));
-        if (displayName != null && !displayName.isBlank()) member.updateDisplayName(displayName.trim(), now);
+        applyKakaoDisplayName(member, displayName, now);
         identities.save(ExternalIdentity.link(AuthProvider.KAKAO, subject, member.getUserRef(), now));
         return Principal.from(member);
     }
@@ -79,7 +81,9 @@ public class AuthenticationService {
     public Principal updateProfile(String userRef, String displayName, Instant now) {
         var member = members.findByUserRef(userRef).orElseThrow(AuthenticationService::unauthenticated);
         requireUsable(member);
-        member.updateDisplayName(displayName, now);
+        var name = displayName == null ? "" : displayName.trim();
+        if (name.isBlank()) throw new IllegalArgumentException("닉네임을 입력해 주세요.");
+        member.updateDisplayName(name, now);
         return Principal.from(member);
     }
 
@@ -96,6 +100,12 @@ public class AuthenticationService {
 
     private static void requireUsable(Member member) {
         if (member.isWithdrawn()) throw unauthenticated();
+    }
+
+    private static void applyKakaoDisplayName(Member member, String displayName, Instant now) {
+        if (displayName == null || displayName.isBlank()) return;
+        var name = displayName.trim();
+        member.updateDisplayName(name.length() > 100 ? name.substring(0, 100) : name, now);
     }
 
     private static String kakaoUserRef(String subject) {

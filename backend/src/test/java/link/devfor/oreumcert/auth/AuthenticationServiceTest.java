@@ -37,6 +37,46 @@ class AuthenticationServiceTest {
     }
 
     @Test
+    void keepsTheUserChosenDisplayNameWhenKakaoLoginRepeats() {
+        var members = mock(MemberRepository.class);
+        var identities = mock(ExternalIdentityRepository.class);
+        var member = Member.active("member-1", Instant.EPOCH);
+        member.updateDisplayName("내 닉네임", Instant.EPOCH);
+        when(identities.findByProviderAndProviderSubject(AuthProvider.KAKAO, "subject-1"))
+                .thenReturn(Optional.of(ExternalIdentity.link(AuthProvider.KAKAO, "subject-1", "member-1", Instant.EPOCH)));
+        when(members.findByUserRef("member-1")).thenReturn(Optional.of(member));
+
+        new AuthenticationService(members, identities).kakaoLogin("subject-1", "카카오닉", Instant.EPOCH.plusSeconds(1));
+
+        assertThat(member.getDisplayName()).isEqualTo("내 닉네임");
+    }
+
+    @Test
+    void truncatesKakaoDisplayNamesBeyondTheColumnLimit() {
+        var members = mock(MemberRepository.class);
+        when(members.save(org.mockito.ArgumentMatchers.any(Member.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        var service = new AuthenticationService(members, mock(ExternalIdentityRepository.class));
+
+        var principal = service.kakaoLogin("subject-long", "가".repeat(150), Instant.EPOCH);
+
+        assertThat(principal.displayName().length()).isLessThanOrEqualTo(100);
+    }
+
+    @Test
+    void trimsDisplayNameUpdatesAndRejectsWhitespaceOnlyNames() {
+        var members = mock(MemberRepository.class);
+        var member = Member.active("member-1", Instant.EPOCH);
+        when(members.findByUserRef("member-1")).thenReturn(Optional.of(member));
+        var service = new AuthenticationService(members, mock(ExternalIdentityRepository.class));
+
+        service.updateProfile("member-1", "  오름러  ", Instant.EPOCH.plusSeconds(1));
+
+        assertThat(member.getDisplayName()).isEqualTo("오름러");
+        assertThatThrownBy(() -> service.updateProfile("member-1", "   ", Instant.EPOCH))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void withdrawsMemberSoTheSameSessionCanNoLongerReadTheirProfile() {
         var members = mock(MemberRepository.class);
         var member = Member.active("member-1", Instant.EPOCH);
