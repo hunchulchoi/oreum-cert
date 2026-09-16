@@ -672,6 +672,10 @@ const App = {
       const oreumId = oreum.value.id
       const generation = sessionGeneration
       const requestToken = ++mapRequestToken
+      measuredOverlays.forEach(overlay => overlay.setMap(null))
+      measuredOverlays = []
+      kakaoMap.value = null
+      kakaoMaps.value = null
       mapLoading.value = true
       try {
         const detailResponse = await fetch(`/api/v1/oreums/${oreumId}`)
@@ -1064,6 +1068,8 @@ const App = {
       busy.value = true
       outOfRange.value = false
       locationPermissionDenied.value = false
+      distanceBucket.value = null
+      clearMeasuredPosition()
       status.value = '위치 권한을 확인하는 중입니다.'
       try {
         const challengeResponse = await fetch(`/api/v1/oreums/${oreum.value.id}/location-challenges`, { method: 'POST' })

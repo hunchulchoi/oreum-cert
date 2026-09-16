@@ -19,7 +19,7 @@ async function mockOreum(page: Page, radiusMeters = 100) {
 async function mockKakaoSdk(page: Page) {
   await page.route('https://dapi.kakao.com/**', route => route.fulfill({
     contentType: 'application/javascript',
-    body: `window.kakao={maps:{load:function(callback){callback()},LatLng:function(lat,lng){this.lat=lat;this.lng=lng},LatLngBounds:function(){this.points=[];this.extend=function(p){this.points.push(p)}},Map:function(element){element.dataset.mapReady='true';this.setBounds=function(b){window.__mapBounds=b}},Marker:function(o){window.__markers=(window.__markers||[]).concat([o]);this.setMap=function(){}},Circle:function(o){window.__circles=(window.__circles||[]).concat([o]);this.setMap=function(m){if(m===null){window.__overlayDetach=(window.__overlayDetach||0)+1}}},CustomOverlay:function(o){window.__overlays=(window.__overlays||[]).concat([o]);this.setMap=function(m){if(m===null){window.__overlayDetach=(window.__overlayDetach||0)+1}}}}}`,
+    body: `window.kakao={maps:{load:function(callback){callback()},LatLng:function(lat,lng){this.lat=lat;this.lng=lng},LatLngBounds:function(){this.points=[];this.extend=function(p){this.points.push(p)}},Map:function(element){element.dataset.mapReady='true';this.setBounds=function(b){window.__mapBounds=b};this.setCenter=function(){}},Marker:function(o){window.__markers=(window.__markers||[]).concat([o]);this.setMap=function(){}},Circle:function(o){window.__circles=(window.__circles||[]).concat([o]);this.setMap=function(m){if(m===null){window.__overlayDetach=(window.__overlayDetach||0)+1}}},CustomOverlay:function(o){window.__overlays=(window.__overlays||[]).concat([o]);this.setMap=function(m){if(m===null){window.__overlayDetach=(window.__overlayDetach||0)+1}}}}}`,
   }))
 }
 
@@ -182,6 +182,60 @@ test('detaches stale measured-position overlays when retrying after out-of-range
   await expect.poll(() => page.evaluate(() =>
     ((window as unknown as { __overlays?: unknown[] }).__overlays ?? []).length
   )).toBe(2)
+})
+
+test('clears the stale distance and overlays while retrying after out-of-range', async ({ page }) => {
+  await mockOreum(page)
+  await mockKakaoSdk(page)
+  let call = 0
+  let release!: () => void
+  const pending = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/v1/location-decisions', route => {
+    if (call++ === 0) return route.fulfill({ json: { verdict: 'OUT_OF_RANGE', distanceBucketMeters: 500 } })
+    return pending.then(() => route.fulfill({ json: { verdict: 'QUALIFIED', distanceBucketMeters: 20 } }))
+  })
+  await grantLocation(page)
+  await page.goto('/')
+  await requestLocationPermission(page)
+  await expect(page.locator('.result-distance')).toHaveText('인증 지점과 약 500m')
+
+  await page.getByRole('button', { name: '인증 지점 다시 확인' }).click()
+  await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
+
+  await expect(page.locator('.result-distance')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() =>
+    (window as unknown as { __overlayDetach?: number }).__overlayDetach ?? 0
+  )).toBe(2)
+
+  release()
+  await expect(page.locator('.result-distance')).toHaveText('인증 지점과 약 20m')
+})
+
+test('asks for confirmation before switching oreum after an out-of-range verdict', async ({ page }) => {
+  await mockOreum(page)
+  await page.route('**/api/v1/oreums?size=20*', route => route.fulfill({
+    json: { items: [
+      { id: 'oreum-1', name: '검수오름', region: '제주', difficulty: '쉬움', synthetic: true, altitudeMeters: 123, summary: '검수용 오름' },
+      { id: 'oreum-2', name: '다른오름', region: '제주', difficulty: '보통', synthetic: true, altitudeMeters: 200, summary: '다른 검수 오름' },
+    ] },
+  }))
+  await page.route('**/api/v1/oreums/oreum-2', route => route.fulfill({
+    json: { mapLocation: { latitude: 33.6, longitude: 126.6, label: '다른 정상', radiusMeters: 150 } },
+  }))
+  await page.route('**/api/v1/location-decisions', route => route.fulfill({
+    json: { verdict: 'OUT_OF_RANGE', distanceBucketMeters: 500 },
+  }))
+  await grantLocation(page)
+  await page.goto('/')
+  await requestLocationPermission(page)
+  await expect(page.locator('.result-distance')).toHaveText('인증 지점과 약 500m')
+
+  await page.getByRole('button', { name: '검색' }).click()
+  await page.getByRole('button', { name: /다른오름/ }).click()
+
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('button', { name: '오름 변경하고 초기화' }).click()
+  await expect(page.locator('.result-distance')).toHaveCount(0)
 })
 
 test('announces the distance to screen readers when out of range', async ({ page }) => {
