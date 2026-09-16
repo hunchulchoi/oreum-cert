@@ -10,7 +10,7 @@ async function stubSession(page: Page, options: { oauthEnabled: boolean; signedI
     kakao: { oauthEnabled: options.oauthEnabled, maps: { enabled: options.mapsEnabled ?? false, javascriptKey: null } },
   } }))
   await page.route('**/api/v1/me/profile', route => options.signedIn
-    ? route.fulfill({ json: { userRef: 'member-1', displayName: '아주 긴 이름을 가진 검수 회원' } })
+    ? route.fulfill({ json: { userRef: 'member-1', displayName: '아주 긴 이름을 가진 검수 회원', hasAvatar: true } })
     : route.fulfill({ status: 401 }))
   await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: [] }))
 }

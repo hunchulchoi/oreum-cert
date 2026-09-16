@@ -79,7 +79,7 @@ test('does not expose an anonymous action until profile and integration settings
 })
 
 test('allows a confirmed member to start GPS while integration settings are pending', async ({ page }) => {
-  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '검수회원' } }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '검수회원', hasAvatar: true } }))
   await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: [] }))
   let finishIntegrations!: () => Promise<void>
   await page.route('**/api/v1/public/integrations', route => new Promise<void>(resolve => {
@@ -178,7 +178,7 @@ for (const verdict of ['QUALIFIED', 'REVIEW_REQUIRED'] as const) {
 test('successful photo submission exposes an explicit record action that opens the record', async ({ page }) => {
   await mockBase(page)
   await page.unroute('**/api/v1/me/profile')
-  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '검수회원' } }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '검수회원', hasAvatar: true } }))
   await mockLocation(page, 'QUALIFIED')
   let created = false
   await page.route('**/api/v1/oreums/oreum-1/verifications', route => {

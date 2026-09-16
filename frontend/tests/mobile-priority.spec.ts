@@ -15,7 +15,7 @@ async function stubReadyApp(page: Page) {
   await page.route('**/api/v1/public/integrations', route => route.fulfill({ json: {
     kakao: { oauthEnabled: true, maps: { enabled: true, javascriptKey: null } },
   } }))
-  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '검수 회원' } }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '검수 회원', hasAvatar: true } }))
   await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: [] }))
 }
 

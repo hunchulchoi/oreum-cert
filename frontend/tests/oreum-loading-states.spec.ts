@@ -112,7 +112,7 @@ test('keeps profile and integration results when the oreum request fails', async
     json: { kakao: { oauthEnabled: true, maps: { enabled: false, javascriptKey: null } } },
   }))
   await page.route('**/api/v1/me/profile', route => route.fulfill({
-    json: { userRef: 'member-1', displayName: '오름이' },
+    json: { userRef: 'member-1', displayName: '오름이', hasAvatar: true },
   }))
   await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: [] }))
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ status: 500 }))
@@ -192,7 +192,7 @@ test('resumes authenticated progress after an oreum retry succeeds', async ({ pa
     json: { kakao: { oauthEnabled: true, maps: { enabled: false, javascriptKey: null } } },
   }))
   await page.route('**/api/v1/me/profile', route => route.fulfill({
-    json: { userRef: 'member-1', displayName: '오름이' },
+    json: { userRef: 'member-1', displayName: '오름이', hasAvatar: true },
   }))
   let historyRequests = 0
   await page.route('**/api/v1/me/verifications', route => {
@@ -221,7 +221,7 @@ test('keeps the session-expired status when initial history returns 401', async 
   await page.route('**/api/v1/public/integrations', route => route.fulfill({
     json: { kakao: { oauthEnabled: true, maps: { enabled: false, javascriptKey: null } } },
   }))
-  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '오름이' } }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '오름이', hasAvatar: true } }))
   await page.route('**/api/v1/me/verifications', route => route.fulfill({ status: 401 }))
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [OREUM] } }))
 
@@ -238,7 +238,7 @@ test('keeps the session-expired status when retry history returns 401', async ({
   await page.route('**/api/v1/public/integrations', route => route.fulfill({
     json: { kakao: { oauthEnabled: true, maps: { enabled: false, javascriptKey: null } } },
   }))
-  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '오름이' } }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '오름이', hasAvatar: true } }))
   await page.route('**/api/v1/me/verifications', route => route.fulfill({ status: 401 }))
   let requests = 0
   await page.route('**/api/v1/oreums?size=1', route => {

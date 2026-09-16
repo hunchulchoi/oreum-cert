@@ -14,7 +14,7 @@ async function mockSession(page: Page) {
     json: { kakao: { oauthEnabled: false, maps: { enabled: true, javascriptKey: null } } },
   }))
   await page.route('**/api/v1/me/profile', route => route.fulfill({
-    json: { userRef: 'member-1', displayName: '오름이' },
+    json: { userRef: 'member-1', displayName: '오름이', hasAvatar: true },
   }))
   await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: [] }))
 }

@@ -16,7 +16,7 @@ async function reachPhotoStep(page: Page) {
     json: { kakao: { oauthEnabled: false, maps: { enabled: false, javascriptKey: null } } },
   }))
   await page.route('**/api/v1/me/profile', route => route.fulfill({
-    json: { userRef: 'member-1', displayName: '검수회원' },
+    json: { userRef: 'member-1', displayName: '검수회원', hasAvatar: true },
   }))
   await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: [] }))
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({

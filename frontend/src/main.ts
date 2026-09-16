@@ -13,7 +13,7 @@ type DiscoveryItem = Oreum & {
 }
 type MapLocation = { latitude: number; longitude: number; label: string; radiusMeters: number }
 type IntegrationSettings = { kakao: { oauthEnabled: boolean; maps: { enabled: boolean; javascriptKey: string | null } } }
-type Profile = { userRef: string; displayName: string | null }
+type Profile = { userRef: string; displayName: string | null; hasAvatar: boolean }
 type ProgressSnapshot = { approvedOreums: number; totalOreums: number; earnedBadges: number[] }
 type VerificationStatus = 'UPLOADED' | 'PROCESSING' | 'REVIEW_PENDING' | 'APPROVED' | 'REJECTED'
 type LocationVerdict = 'QUALIFIED' | 'OUT_OF_RANGE' | 'REVIEW_REQUIRED'
@@ -200,6 +200,17 @@ const App = {
         : '')
     const logoutBusy = ref(false)
     const logoutStatus = ref('')
+    const profileSetupOpen = ref(false)
+    const profileName = ref('')
+    const profilePhoto = ref<File | null>(null)
+    const profilePhotoPreview = ref('')
+    const profileBusy = ref(false)
+    const profileStatus = ref('')
+    const avatarUrl = ref<string | null>(null)
+    const profileNameInput = ref<HTMLInputElement | null>(null)
+    const profilePhotoInput = ref<HTMLInputElement | null>(null)
+    const profileSetupCloseButton = ref<HTMLButtonElement | null>(null)
+    const profileSetupTrigger = ref<HTMLElement | null>(null)
     const mapElement = ref<HTMLElement | null>(null)
     const mapLocation = ref<MapLocation | null>(null)
     const mapStatus = ref('')
@@ -286,8 +297,12 @@ const App = {
         if (loadedProfile) {
           profile.value = loadedProfile
           void loadProgress()
+          void loadAvatarUrl()
           try { sessionStorage.setItem(AUTHENTICATED_SESSION_MARKER, 'true') } catch { /* Storage can be unavailable in private contexts. */ }
-          if (loginResult === 'kakao') authNotice.value = '카카오 로그인이 완료되었습니다.'
+          if (loginResult === 'kakao') {
+            authNotice.value = '카카오 로그인이 완료되었습니다.'
+            if (!loadedProfile.displayName || !loadedProfile.hasAvatar) openProfileSetup()
+          }
         } else if (loginResult === 'kakao') {
           clearAuthenticatedSessionMarker()
           authNotice.value = '카카오 로그인 후 세션을 확인하지 못했습니다. 다시 로그인해 주세요.'
@@ -316,6 +331,7 @@ const App = {
     onBeforeUnmount(() => {
       window.removeEventListener('popstate', syncNavigationFromUrl)
       clearPhotos()
+      clearProfilePhoto()
     })
 
     async function loadInitialOreum() {
@@ -803,6 +819,9 @@ const App = {
         sessionGeneration += 1
         profile.value = null
         progress.value = null
+        avatarUrl.value = null
+        profileSetupOpen.value = false
+        clearProfilePhoto()
         clearAuthenticatedSessionMarker()
         clearAuthResume()
         activeVerification.value = null
@@ -828,6 +847,121 @@ const App = {
         logoutStatus.value = '로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.'
       } finally {
         logoutBusy.value = false
+      }
+    }
+
+    async function loadAvatarUrl() {
+      if (!profile.value?.hasAvatar) {
+        avatarUrl.value = null
+        return
+      }
+      try {
+        const response = await fetch('/api/v1/me/avatar/access-link')
+        if (!response.ok) {
+          avatarUrl.value = null
+          return
+        }
+        const data = await response.json() as { url?: string }
+        avatarUrl.value = typeof data.url === 'string' ? data.url : null
+      } catch {
+        avatarUrl.value = null
+      }
+    }
+
+    async function openProfileSetup() {
+      if (profileBusy.value) return
+      profileSetupTrigger.value = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      profileName.value = profile.value?.displayName ?? ''
+      profileStatus.value = ''
+      profileSetupOpen.value = true
+      await nextTick()
+      profileNameInput.value?.focus()
+    }
+
+    async function closeProfileSetup() {
+      profileSetupOpen.value = false
+      clearProfilePhoto()
+      await nextTick()
+      profileSetupTrigger.value?.focus()
+    }
+
+    function clearProfilePhoto() {
+      if (profilePhotoPreview.value) URL.revokeObjectURL(profilePhotoPreview.value)
+      profilePhoto.value = null
+      profilePhotoPreview.value = ''
+      if (profilePhotoInput.value) profilePhotoInput.value.value = ''
+    }
+
+    function selectProfilePhoto(event: Event) {
+      const input = event.target as HTMLInputElement
+      const file = input.files?.[0]
+      if (!file) return
+      const reason = photoRejection(file)
+      if (reason) {
+        profileStatus.value = reason
+        input.value = ''
+        return
+      }
+      if (profilePhotoPreview.value) URL.revokeObjectURL(profilePhotoPreview.value)
+      profilePhoto.value = file
+      profilePhotoPreview.value = URL.createObjectURL(file)
+      profileStatus.value = '사진을 선택했습니다. 저장하면 프로필에 등록됩니다.'
+      input.value = ''
+    }
+
+    async function saveProfile() {
+      if (profileBusy.value || !profile.value) return
+      const name = profileName.value.trim()
+      if (!name) {
+        profileStatus.value = '닉네임을 입력해 주세요.'
+        return
+      }
+      profileBusy.value = true
+      profileStatus.value = ''
+      const generation = sessionGeneration
+      try {
+        const profileResponse = await fetch('/api/v1/me/profile', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ displayName: name })
+        })
+        if (profileResponse.status === 401) {
+          profileSetupOpen.value = false
+          showSessionExpired()
+          return
+        }
+        if (!profileResponse.ok) {
+          profileStatus.value = '닉네임을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+          return
+        }
+        let latest = await profileResponse.json() as Profile
+        if (profilePhoto.value) {
+          const form = new FormData()
+          form.append('file', profilePhoto.value)
+          const avatarResponse = await fetch('/api/v1/me/avatar', { method: 'POST', body: form })
+          if (avatarResponse.status === 401) {
+            profileSetupOpen.value = false
+            showSessionExpired()
+            return
+          }
+          if (!avatarResponse.ok) {
+            profile.value = latest
+            profileStatus.value = '프로필 사진을 저장하지 못했습니다. JPEG, PNG, WebP 형식인지 확인해 주세요.'
+            return
+          }
+          latest = await avatarResponse.json() as Profile
+        }
+        if (generation !== sessionGeneration) return
+        profile.value = latest
+        if (latest.hasAvatar) await loadAvatarUrl()
+        profileSetupOpen.value = false
+        clearProfilePhoto()
+        await nextTick()
+        profileSetupTrigger.value?.focus()
+      } catch {
+        profileStatus.value = '프로필을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+      } finally {
+        if (generation === sessionGeneration) profileBusy.value = false
       }
     }
 
@@ -1197,7 +1331,7 @@ const App = {
       await syncNavigationFromUrl()
     }
 
-    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, discoveryQuery, discoveryItems, discoveryState, discoveryMessage, discoveryBusy, discoveryRetryButton, searchOreums, requestOreumSelection, oreumSwitchOpen, oreumSwitchCancelButton, cancelOreumSwitch, confirmOreumSwitch, status, busy, measured, verdict, outOfRange, distanceBucket, radiusMeters, photoInput, cameraInput, photoSection, photoHeading, primaryActionButton, receiptHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, locationStageTitle, resultAnnouncement, stepOneState, stepTwoState, ctaLabel, canStartCertification, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, integrationsResolved, profile, profileResolved, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, receiptRefreshBusy, retryReceiptStatus, reviewStatusLabel, receiptHeadline, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, progress, recordOpen, recordCloseButton, recordAction, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton, restartCertification }
+    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, discoveryQuery, discoveryItems, discoveryState, discoveryMessage, discoveryBusy, discoveryRetryButton, searchOreums, requestOreumSelection, oreumSwitchOpen, oreumSwitchCancelButton, cancelOreumSwitch, confirmOreumSwitch, status, busy, measured, verdict, outOfRange, distanceBucket, radiusMeters, photoInput, cameraInput, photoSection, photoHeading, primaryActionButton, receiptHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, locationStageTitle, resultAnnouncement, stepOneState, stepTwoState, ctaLabel, canStartCertification, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, integrationsResolved, profile, profileResolved, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, receiptRefreshBusy, retryReceiptStatus, reviewStatusLabel, receiptHeadline, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, progress, recordOpen, recordCloseButton, recordAction, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton, restartCertification, profileSetupOpen, profileName, profilePhoto, profilePhotoPreview, profileBusy, profileStatus, avatarUrl, profileNameInput, profilePhotoInput, profileSetupCloseButton, openProfileSetup, closeProfileSetup, selectProfilePhoto, saveProfile }
   },
   template: `
     <main class="app">
@@ -1237,12 +1371,37 @@ const App = {
           </div>
         </section>
       </div>
+      <div v-if="profileSetupOpen" class="permission-modal" role="dialog" aria-modal="true" aria-labelledby="profile-setup-title">
+        <div class="permission-modal__backdrop" @click="closeProfileSetup"></div>
+        <section class="permission-modal__panel" @keydown.esc="closeProfileSetup" @keydown.tab="trapPermissionModalFocus">
+          <button ref="profileSetupCloseButton" class="permission-modal__close" type="button" aria-label="프로필 설정 닫기" @click="closeProfileSetup">×</button>
+          <h2 id="profile-setup-title">프로필 설정</h2>
+          <p class="permission-modal__summary">오름 인증에 사용할 닉네임과 사진을 등록해 주세요.</p>
+          <div class="profile-setup">
+            <label class="profile-setup__label" for="profile-name">닉네임</label>
+            <input id="profile-name" ref="profileNameInput" v-model="profileName" type="text" maxlength="100" autocomplete="nickname" placeholder="예: 오름지기" :disabled="profileBusy">
+            <label class="profile-setup__label" for="profile-photo">프로필 사진</label>
+            <div class="profile-setup__photo">
+              <img v-if="profilePhotoPreview" :src="profilePhotoPreview" alt="선택한 프로필 사진 미리보기">
+              <img v-else-if="avatarUrl" :src="avatarUrl" alt="현재 프로필 사진">
+              <span v-else class="profile-setup__placeholder" aria-hidden="true">▣</span>
+              <input id="profile-photo" ref="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" :disabled="profileBusy" @change="selectProfilePhoto">
+            </div>
+            <p class="profile-setup__hint">JPEG · PNG · WebP / 10MB 이하. 위치 정보(EXIF)는 저장 전 제거됩니다.</p>
+            <p v-if="profileStatus" class="profile-setup__status" role="status">{{ profileStatus }}</p>
+            <div class="oreum-switch-actions">
+              <button type="button" :disabled="profileBusy" @click="closeProfileSetup">다음에 하기</button>
+              <button type="button" class="oreum-switch-actions__confirm" :disabled="profileBusy" :aria-busy="profileBusy" @click="saveProfile">{{ profileBusy ? '저장 중…' : '프로필 저장' }}</button>
+            </div>
+          </div>
+        </section>
+      </div>
       <section class="hero-frame">
         <header class="header">
           <div class="header-brand"><img src="/assets/oreum-cert-logo.svg" width="336" height="72" alt="OREUM CERT"><p>오름 인증 흐름을 체험하는 데모</p></div>
           <aside class="demo-disclosure" role="note" aria-label="데모 안내"><b>합성 데이터 데모</b><span>실제 탐방·안전 안내가 아닙니다.</span></aside>
           <div class="demo">
-            <template v-if="profile"><span class="member-name">{{ profile.displayName || profile.userRef }} 님</span><button class="logout" type="button" :disabled="logoutBusy" @click="logout">{{ logoutBusy ? '로그아웃 중…' : '로그아웃' }}</button><span v-if="logoutStatus" class="logout-status" role="status">{{ logoutStatus }}</span></template>
+            <template v-if="profile"><img v-if="avatarUrl" class="member-avatar" :src="avatarUrl" alt="프로필 사진"><span class="member-name">{{ profile.displayName || profile.userRef }} 님</span><button class="profile-edit" type="button" @click="openProfileSetup">프로필 설정</button><button class="logout" type="button" :disabled="logoutBusy" @click="logout">{{ logoutBusy ? '로그아웃 중…' : '로그아웃' }}</button><span v-if="logoutStatus" class="logout-status" role="status">{{ logoutStatus }}</span></template>
             <a v-else-if="profileResolved && integrations?.kakao.oauthEnabled" class="kakao-login" href="/api/v1/auth/kakao">카카오로 시작하기</a>
           </div>
         </header>

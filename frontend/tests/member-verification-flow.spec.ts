@@ -38,7 +38,7 @@ async function stubSignedInMember(page: Page, verifications: unknown[] = []) {
     json: { kakao: { oauthEnabled: false, maps: { enabled: false, javascriptKey: null } } },
   }))
   await page.route('**/api/v1/me/profile', route => route.fulfill({
-    json: { userRef: 'member-1', displayName: '검수회원' },
+    json: { userRef: 'member-1', displayName: '검수회원', hasAvatar: true },
   }))
   await page.route('**/api/v1/me/progress', route => route.fulfill({
     json: { approvedOreums: 2, totalOreums: 100, earnedBadges: [1] },

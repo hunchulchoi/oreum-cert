@@ -7,7 +7,7 @@ async function stubBase(page: import('@playwright/test').Page, profileStatus = 4
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [OREUM] } }))
   await page.route('**/api/v1/public/integrations', route => route.fulfill({ json: { kakao: { oauthEnabled: true, maps: { enabled: false, javascriptKey: null } } } }))
   await page.route('**/api/v1/me/profile', route => profileStatus === 200
-    ? route.fulfill({ json: { userRef: 'member-1', displayName: '검수회원' } })
+    ? route.fulfill({ json: { userRef: 'member-1', displayName: '검수회원', hasAvatar: true } })
     : route.fulfill({ status: profileStatus }))
   if (profileStatus === 200) await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: [] }))
 }
