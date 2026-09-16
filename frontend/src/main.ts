@@ -65,12 +65,16 @@ function isOreum(value: unknown): value is Oreum {
     && Number.isFinite(candidate.altitudeMeters)
 }
 
+type KakaoOverlay = { setMap(map: unknown): void }
+type KakaoMapInstance = { setBounds(bounds: unknown): void; setCenter(center: unknown): void }
 type KakaoMaps = {
   load(callback: () => void): void
   LatLng: new (latitude: number, longitude: number) => unknown
-  Map: new (element: HTMLElement, options: { center: unknown; level: number }) => unknown
-  Marker: new (options: { position: unknown; map: unknown; title: string }) => { setMap(map: unknown): void }
-  Circle: new (options: { center: unknown; radius: number; strokeWeight: number; strokeColor: string; strokeOpacity: number; fillColor: string; fillOpacity: number }) => { setMap(map: unknown): void }
+  LatLngBounds: new () => { extend(point: unknown): void }
+  Map: new (element: HTMLElement, options: { center: unknown; level: number }) => KakaoMapInstance
+  Marker: new (options: { position: unknown; map: unknown; title: string }) => KakaoOverlay
+  Circle: new (options: { center: unknown; radius: number; strokeWeight: number; strokeColor: string; strokeOpacity: number; fillColor: string; fillOpacity: number }) => KakaoOverlay
+  CustomOverlay: new (options: { position: unknown; content: string; xAnchor?: number; yAnchor?: number }) => KakaoOverlay
 }
 
 declare global {
@@ -214,13 +218,15 @@ const App = {
     const profileSetupTrigger = ref<HTMLElement | null>(null)
     const mapElement = ref<HTMLElement | null>(null)
     const mapLocation = ref<MapLocation | null>(null)
+    const measuredPosition = ref<{ latitude: number; longitude: number; accuracyMeters: number } | null>(null)
+    const kakaoMaps = ref<KakaoMaps | null>(null)
+    const kakaoMap = ref<KakaoMapInstance | null>(null)
     const mapStatus = ref('')
     const mapReady = ref(false)
     const mapLoading = ref(false)
     const verdict = ref<'QUALIFIED' | 'REVIEW_REQUIRED' | null>(null)
     const outOfRange = ref(false)
     const distanceBucket = ref<number | null>(null)
-    const radiusMeters = computed(() => mapLocation.value?.radiusMeters ?? null)
     const photoInput = ref<HTMLInputElement | null>(null)
     const cameraInput = ref<HTMLInputElement | null>(null)
     const photoSection = ref<HTMLElement | null>(null)
@@ -228,13 +234,14 @@ const App = {
     const primaryActionButton = ref<HTMLButtonElement | null>(null)
     const receiptHeading = ref<HTMLElement | null>(null)
     const photoEditingLocked = computed(() => uploadBusy.value || uploadRetryLocked.value)
-    const dialDistance = computed(() => distanceBucket.value === null ? '—' : distanceBucket.value + 'm')
-    const dialRadius = computed(() => radiusMeters.value === null ? '—' : radiusMeters.value + 'm')
-    const dialLabel = computed(() => radiusMeters.value === null ? 'GPS 인증 반경 확인 중' : `GPS 인증 반경 ${radiusMeters.value}m`)
     const resultBadge = computed(() => outOfRange.value ? '범위 밖' : !measured.value ? '—' : verdict.value === 'QUALIFIED' ? '완료' : '검토 필요')
     const locationStageTitle = computed(() => outOfRange.value
       ? '인증 범위 밖입니다.'
-      : measured.value ? '데모 위치 판정 결과' : '인증 지점에서 위치를 확인해 주세요.')
+      : measured.value
+        ? '데모 위치 판정 결과'
+        : oreum.value?.synthetic
+          ? '데모 위치 판정을 시작해 주세요.'
+          : '인증 지점에서 위치를 확인해 주세요.')
     const resultAnnouncement = computed(() => {
       if (outOfRange.value) return `인증 범위 밖입니다. ${status.value}`
       if (!measured.value) return `데모 위치 판정 측정 전. ${status.value}`
@@ -459,6 +466,7 @@ const App = {
       verdict.value = null
       outOfRange.value = false
       distanceBucket.value = null
+      clearMeasuredPosition()
       status.value = '로그인이 복구되었습니다. 위치를 다시 확인해 주세요.'
       await nextTick()
       primaryActionButton.value?.focus()
@@ -475,7 +483,7 @@ const App = {
           sessionStorage.setItem(AUTH_RESUME_MARKER, JSON.stringify(resume))
         }
       } catch { /* Resume guidance is best effort when storage is unavailable. */ }
-      clearPhotos()
+      resetCertificationProgress()
       clearAuthenticatedSessionMarker()
       profile.value = null
       authNotice.value = '로그인 세션이 만료되었습니다. 선택한 오름에서 다시 로그인해 주세요.'
@@ -500,6 +508,7 @@ const App = {
       verdict.value = null
       outOfRange.value = false
       distanceBucket.value = null
+      clearMeasuredPosition()
       clearPhotos()
       uploadStatus.value = ''
       uploadBusy.value = false
@@ -695,12 +704,43 @@ const App = {
         const map = new maps.Map(mapElement.value, { center, level: 4 })
         new maps.Marker({ position: center, map, title: `${oreum.value.name} 인증 지점` }).setMap(map)
         new maps.Circle({ center, radius: mapLocation.value.radiusMeters, strokeWeight: 2, strokeColor: '#f87828', strokeOpacity: .85, fillColor: '#f87828', fillOpacity: .16 }).setMap(map)
+        kakaoMaps.value = maps
+        kakaoMap.value = map
+        renderMeasuredPosition()
         mapReady.value = true
       } catch {
         if (requestToken !== mapRequestToken || generation !== sessionGeneration || oreum.value?.id !== oreumId) return
         mapStatus.value = '지도를 불러오지 못했습니다. 데모 판정은 GPS로 계속 진행할 수 있어요.'
       } finally {
         if (requestToken === mapRequestToken) mapLoading.value = false
+      }
+    }
+
+    let measuredOverlays: KakaoOverlay[] = []
+
+    function renderMeasuredPosition() {
+      const maps = kakaoMaps.value
+      const map = kakaoMap.value
+      const position = measuredPosition.value
+      if (!maps || !map || !position || !mapLocation.value) return
+      const point = new maps.LatLng(position.latitude, position.longitude)
+      measuredOverlays = [
+        new maps.CustomOverlay({ position: point, content: '<span class="map-user-dot" title="내 측정 위치"></span>', xAnchor: 0.5, yAnchor: 0.5 }),
+        new maps.Circle({ center: point, radius: Math.max(position.accuracyMeters, 15), strokeWeight: 1, strokeColor: '#2f6fdd', strokeOpacity: .8, fillColor: '#2f6fdd', fillOpacity: .12 }),
+      ]
+      measuredOverlays.forEach(overlay => overlay.setMap(map))
+      const bounds = new maps.LatLngBounds()
+      bounds.extend(point)
+      bounds.extend(new maps.LatLng(mapLocation.value.latitude, mapLocation.value.longitude))
+      map.setBounds(bounds)
+    }
+
+    function clearMeasuredPosition() {
+      measuredPosition.value = null
+      measuredOverlays.forEach(overlay => overlay.setMap(null))
+      measuredOverlays = []
+      if (kakaoMaps.value && kakaoMap.value && mapLocation.value) {
+        kakaoMap.value.setCenter(new kakaoMaps.value.LatLng(mapLocation.value.latitude, mapLocation.value.longitude))
       }
     }
 
@@ -837,6 +877,7 @@ const App = {
         outOfRange.value = false
         distanceBucket.value = null
         challengeId.value = null
+        clearMeasuredPosition()
         clearPhotos()
         uploadStatus.value = ''
         busy.value = false
@@ -1064,6 +1105,12 @@ const App = {
         }
         const decision = await response.json()
         if (generation !== sessionGeneration) return
+        measuredPosition.value = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracyMeters: position.coords.accuracy,
+        }
+        renderMeasuredPosition()
         if (decision.verdict === 'OUT_OF_RANGE') {
           outOfRange.value = true
           distanceBucket.value = decision.distanceBucketMeters ?? null
@@ -1379,7 +1426,7 @@ const App = {
       await syncNavigationFromUrl()
     }
 
-    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, discoveryQuery, discoveryItems, discoveryState, discoveryMessage, discoveryBusy, discoveryRetryButton, searchOreums, requestOreumSelection, oreumSwitchOpen, oreumSwitchCancelButton, cancelOreumSwitch, confirmOreumSwitch, status, busy, measured, verdict, outOfRange, distanceBucket, radiusMeters, photoInput, cameraInput, photoSection, photoHeading, primaryActionButton, receiptHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, locationStageTitle, resultAnnouncement, stepOneState, stepTwoState, ctaLabel, canStartCertification, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, integrationsResolved, profile, profileResolved, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, receiptRefreshBusy, retryReceiptStatus, reviewStatusLabel, receiptHeadline, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, progress, recordOpen, recordCloseButton, recordAction, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton, restartCertification, profileSetupOpen, profileName, profilePhoto, profilePhotoPreview, profileBusy, profileStatus, avatarUrl, profileNameInput, profilePhotoInput, profileSetupCloseButton, openProfileSetup, closeProfileSetup, selectProfilePhoto, saveProfile, removeAvatar, refreshAvatarLink }
+    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, discoveryQuery, discoveryItems, discoveryState, discoveryMessage, discoveryBusy, discoveryRetryButton, searchOreums, requestOreumSelection, oreumSwitchOpen, oreumSwitchCancelButton, cancelOreumSwitch, confirmOreumSwitch, status, busy, measured, verdict, outOfRange, distanceBucket, photoInput, cameraInput, photoSection, photoHeading, primaryActionButton, receiptHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, resultBadge, locationStageTitle, resultAnnouncement, stepOneState, stepTwoState, ctaLabel, canStartCertification, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, integrationsResolved, profile, profileResolved, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, receiptRefreshBusy, retryReceiptStatus, reviewStatusLabel, receiptHeadline, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, progress, recordOpen, recordCloseButton, recordAction, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton, restartCertification, profileSetupOpen, profileName, profilePhoto, profilePhotoPreview, profileBusy, profileStatus, avatarUrl, profileNameInput, profilePhotoInput, profileSetupCloseButton, openProfileSetup, closeProfileSetup, selectProfilePhoto, saveProfile, removeAvatar, refreshAvatarLink }
   },
   template: `
     <main class="app">
@@ -1468,21 +1515,16 @@ const App = {
           <button ref="oreumRetryButton" type="button" :disabled="oreumRetryBusy" @click="refreshInitialOreum">{{ oreumRetryBusy ? '불러오는 중…' : '오름 다시 불러오기' }}</button>
         </section>
         <template v-else-if="oreumLoadState === 'ready'">
-        <template v-if="!measured && !submitted">
+        <template v-if="!submitted">
         <section class="verification-flow" aria-label="오름 인증">
           <aside class="oreum-record">
             <small>선택한 오름</small><span v-if="oreum?.synthetic" class="synthetic-chip">가상 오름</span><h1>{{ oreum?.name }}</h1><b>{{ oreum?.synthetic ? '가상 설정 고도 ' : '해발 ' }}{{ oreum?.altitudeMeters }}m</b>
             <em>{{ oreum?.difficulty }}</em><p>{{ oreum?.summary }}</p>
             <hr><dl><div><dt>▲</dt><dd>{{ oreum?.synthetic ? '가상 설정 지역 · ' : '' }}{{ oreum?.region }}</dd></div><div><dt>●</dt><dd>{{ mapLocation ? (mapLocation.label + ' · 인증 반경 ' + mapLocation.radiusMeters + 'm') : '실제 인증 지점 정보 미제공' }}</dd></div><div><dt>▤</dt><dd>실제 소요 시간 정보 미제공</dd></div></dl>
           </aside>
-          <section class="result" :class="{ 'result--out-of-range': outOfRange }"><span class="info" aria-hidden="true">i</span><div class="result-visual" aria-hidden="true"><b>{{ locationStageTitle }}</b><p>{{ status }}</p></div><strong class="result-visual" aria-hidden="true">{{ resultBadge }}<small v-if="!measured && !outOfRange">아직 측정 전</small></strong><p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ resultAnnouncement }}</p></section>
+          <section class="result" :class="{ 'result--out-of-range': outOfRange }"><span class="info" aria-hidden="true">i</span><div class="result-visual" aria-hidden="true"><b>{{ locationStageTitle }}</b><p>{{ status }}</p><span v-if="distanceBucket !== null" class="result-distance">인증 지점과 약 {{ distanceBucket }}m</span></div><strong class="result-visual" aria-hidden="true">{{ resultBadge }}<small v-if="!measured && !outOfRange">아직 측정 전</small></strong><p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ resultAnnouncement }}</p></section>
           <a v-if="profileResolved && !profile && integrations?.kakao.oauthEnabled" class="primary-action primary-action--link" href="/api/v1/auth/kakao">카카오 로그인하고 인증 시작</a>
           <button v-else-if="canStartCertification && !submitted && (!measured || photos.length === 0)" ref="primaryActionButton" class="primary-action" @click="primaryAction" :disabled="busy || permissionCheckBusy || !oreum" :aria-busy="busy || permissionCheckBusy">{{ ctaLabel }}</button>
-          <div class="dial" :class="{ done: verdict === 'QUALIFIED', review: verdict === 'REVIEW_REQUIRED' }" :aria-label="dialLabel">
-            <span v-if="oreum?.synthetic" class="position-chip">가상 인증 지점</span>
-            <span class="compass north">N</span><span class="compass west">W</span><span class="compass east">E</span><span class="compass south">S</span>
-            <div class="outer-ring"></div><div class="inner-ring"></div><div class="mountain">▲<small>{{ oreum?.name }}<br>{{ oreum?.synthetic ? '설정 고도 ' : '' }}{{ oreum?.altitudeMeters }}m</small></div><div class="target"><i></i><b>{{ dialDistance }}</b></div><strong class="radius">{{ dialRadius }}<small>{{ oreum?.synthetic ? '데모 판정 기준' : '인증 기준' }}</small></strong>
-          </div>
         </section>
         <section v-if="integrations?.kakao.maps.enabled" class="map-section" aria-labelledby="map-title">
           <div class="map-heading"><div><h2 id="map-title">{{ oreum?.synthetic ? '가상 인증 지점' : '오름 인증 지점' }}</h2><p>{{ mapLocation ? (oreum?.synthetic ? '데모 설정 · ' : '') + mapLocation.label + ' · 인증 반경 ' + mapLocation.radiusMeters + 'm' : '판정 지점 정보를 불러오는 중입니다.' }}</p></div><span>{{ oreum?.synthetic ? '실제 방문 경로와 안전 정보로 사용하지 마세요' : '지도가 열리지 않아도 위치 인증은 계속할 수 있어요' }}</span></div>

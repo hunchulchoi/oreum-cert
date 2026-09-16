@@ -19,7 +19,7 @@ async function mockOreum(page: Page, radiusMeters = 100) {
 async function mockKakaoSdk(page: Page) {
   await page.route('https://dapi.kakao.com/**', route => route.fulfill({
     contentType: 'application/javascript',
-    body: `window.kakao={maps:{load:function(callback){callback()},LatLng:function(){},Map:function(element){element.dataset.mapReady='true'},Marker:function(){this.setMap=function(){}},Circle:function(){this.setMap=function(){}}}}`,
+    body: `window.kakao={maps:{load:function(callback){callback()},LatLng:function(lat,lng){this.lat=lat;this.lng=lng},LatLngBounds:function(){this.points=[];this.extend=function(p){this.points.push(p)}},Map:function(element){element.dataset.mapReady='true';this.setBounds=function(b){window.__mapBounds=b}},Marker:function(o){window.__markers=(window.__markers||[]).concat([o]);this.setMap=function(){}},Circle:function(o){window.__circles=(window.__circles||[]).concat([o]);this.setMap=function(){}},CustomOverlay:function(o){window.__overlays=(window.__overlays||[]).concat([o]);this.setMap=function(){}}}}`,
   }))
 }
 
@@ -46,7 +46,7 @@ test('initial load shows an unmeasured state without distance or completion clai
   await mockOreum(page)
   await page.goto('/')
 
-  await expect(page.locator('.dial .target b')).toHaveText('—')
+  await expect(page.locator('.result-distance')).toHaveCount(0)
   await expect(page.locator('.result strong')).toContainText('—')
   await expect(page.locator('.result b').first()).toContainText('데모 위치 판정을 시작해 주세요')
   await expect(page.locator('.steps article').first().locator('em')).toHaveText('진행 전')
@@ -66,7 +66,7 @@ test('a failed location attempt keeps the unmeasured state', async ({ page }) =>
   await requestLocationPermission(page)
 
   await expect(page.getByText('데모 위치 판정을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.', { exact: true })).toBeVisible()
-  await expect(page.locator('.dial .target b')).toHaveText('—')
+  await expect(page.locator('.result-distance')).toHaveCount(0)
   await expect(page.locator('.result strong')).toContainText('—')
   await expect(page.locator('.steps article').first().locator('em')).toHaveText('진행 전')
   await expect(page.getByRole('button', { name: 'GPS 위치 확인 시작' })).toBeEnabled()
@@ -82,7 +82,7 @@ test('a qualified decision shows the measured distance bucket, not zero', async 
   await page.goto('/')
   await requestLocationPermission(page)
 
-  await expect(page.locator('.dial .target b')).toHaveText('20m')
+  await expect(page.locator('.result-distance')).toHaveText('인증 지점과 약 20m')
   await expect(page.locator('.result strong')).toContainText('완료')
   await expect(page.locator('.steps article').first().locator('em')).toHaveText('확인 완료')
   await expect(page.getByRole('button', { name: '현장 사진 선택하기' })).toBeEnabled()
@@ -98,7 +98,7 @@ test('a review-required decision shows review state and leads to photo submissio
   await requestLocationPermission(page)
 
   await expect(page.getByText('데모 자동 판정 대신 검토가 필요합니다. 현장 사진을 첨부해 주세요.')).toBeVisible()
-  await expect(page.locator('.dial .target b')).toHaveText('100m')
+  await expect(page.locator('.result-distance')).toHaveText('인증 지점과 약 100m')
   await expect(page.locator('.result strong')).toContainText('검토 필요')
   await expect(page.locator('.steps article').first().locator('em')).toHaveText('검토 필요')
   const cta = page.getByRole('button', { name: '현장 사진 선택하기' })
@@ -110,7 +110,7 @@ test('a review-required decision shows review state and leads to photo submissio
   await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeFocused()
 })
 
-test('the dial radius follows the API even when Kakao Maps is disabled', async ({ page }) => {
+test('the verification radius follows the API even when Kakao Maps is disabled', async ({ page }) => {
   await page.route('**/api/v1/public/integrations', route => route.fulfill({
     json: { kakao: { oauthEnabled: false, maps: { enabled: false, javascriptKey: null } } },
   }))
@@ -123,17 +123,37 @@ test('the dial radius follows the API even when Kakao Maps is disabled', async (
   }))
   await page.goto('/')
 
-  const dial = page.locator('.dial')
-  await expect(dial).toHaveAttribute('aria-label', 'GPS 인증 반경 250m')
-  await expect(dial.locator('.radius')).toContainText('250m')
+  await expect(page.locator('.oreum-record dd', { hasText: '인증 반경 250m' })).toBeVisible()
 })
 
-test('the dial radius follows the verification point radius from the API', async ({ page }) => {
+test('the map circle follows the verification point radius from the API', async ({ page }) => {
   await mockOreum(page, 250)
   await mockKakaoSdk(page)
   await page.goto('/')
 
-  const dial = page.locator('.dial')
-  await expect(dial).toHaveAttribute('aria-label', 'GPS 인증 반경 250m')
-  await expect(dial.locator('.radius')).toContainText('250m')
+  await expect(page.getByText('데모 설정 · 검수 정상 · 인증 반경 250m')).toBeVisible()
+  await expect.poll(() => page.evaluate(() =>
+    ((window as unknown as { __circles?: { radius: number }[] }).__circles ?? []).map(circle => circle.radius)
+  )).toContain(250)
+})
+
+test('plots the measured position and fits the map to both points', async ({ page }) => {
+  await mockOreum(page)
+  await mockKakaoSdk(page)
+  await page.route('**/api/v1/location-decisions', route => route.fulfill({
+    json: { verdict: 'QUALIFIED', distanceBucketMeters: 20 },
+  }))
+  await grantLocation(page)
+  await page.goto('/')
+  await requestLocationPermission(page)
+
+  await expect.poll(() => page.evaluate(() =>
+    ((window as unknown as { __overlays?: { content: string }[] }).__overlays ?? []).length
+  )).toBe(1)
+  await expect.poll(() => page.evaluate(() =>
+    ((window as unknown as { __circles?: { radius: number }[] }).__circles ?? []).length
+  )).toBe(2)
+  await expect.poll(() => page.evaluate(() =>
+    ((window as unknown as { __mapBounds?: { points: unknown[] } }).__mapBounds?.points ?? []).length
+  )).toBe(2)
 })

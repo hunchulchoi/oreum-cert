@@ -24,14 +24,56 @@
   }
 
   .verification-flow .primary-action { min-height: 0; margin: 0; }
-  .verification-flow .dial {
-    position: relative;
-    inset: auto;
-    width: min(100%, 570px);
-    height: auto;
-    aspect-ratio: 1;
-    margin-inline: auto;
+}
+
+.primary-action:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.result-distance {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(66, 221, 235, 0.35);
+  color: #9be8ef;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.map-user-dot {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #42ddeb;
+  border: 3px solid #f3f3f3;
+  box-shadow: 0 0 0 3px rgba(66, 221, 235, 0.3);
+}
+
+.map-user-dot::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  border: 1px solid rgba(66, 221, 235, 0.45);
+  animation: user-dot-pulse 2s ease-out infinite;
+}
+
+@keyframes user-dot-pulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 1;
   }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-user-dot::before { animation: none; }
 }
 
 @media (max-width: 899px) {
@@ -47,40 +89,6 @@
     left: auto;
     width: 100%;
     min-height: 0;
-  }
-
-  .mountain small { overflow-wrap: anywhere; }
-
-  .dial {
-    position: relative;
-    top: auto;
-    right: auto;
-    width: min(100%, 400px);
-    height: auto;
-    aspect-ratio: 1;
-    margin: 0 auto;
-  }
-
-  .mountain {
-    top: 25%;
-    width: 50%;
-  }
-
-  .target {
-    top: 60%;
-  }
-
-  .radius {
-    top: 50%;
-  }
-
-  .position-chip {
-    position: relative;
-    top: auto;
-    right: auto;
-    width: min(100%, 400px);
-    min-height: 48px;
-    justify-self: center;
   }
 }
 
@@ -397,7 +405,6 @@
   .auth-notice { margin: 0 0 16px; }
   .result { min-height: 84px; }
   .primary-action { min-height: 56px; margin: 0; padding: 16px 12px; font-size: 20px; }
-  .dial { width: min(78vw, 292px); }
   .map-section { margin: 0 0 16px; }
   .steps { padding: 8px 0 16px; }
   .receipt { margin: 0 0 16px; }
@@ -408,7 +415,7 @@
   .oreum-record small { font-size: 12px; }
   .oreum-record p { font-size: 13px; }
   .oreum-record dd { font-size: 12px; }
-  .position-chip { min-height: 44px; font-size: 12px; }
+  .result-distance { margin-left: 0; margin-top: 6px; font-size: 12px; }
   .result b { font-size: 15px; text-wrap: pretty; word-break: keep-all; }
   .result p { font-size: 12px; line-height: 1.5; text-wrap: pretty; word-break: keep-all; }
   .kakao-map { height: 176px; }

@@ -52,18 +52,9 @@
 .oreum-record hr { border-color: var(--basalt-line); }
 .oreum-record em { border-color: var(--moss); background: var(--moss-soft); color: var(--moss-strong); }
 
-.dial { color: var(--basalt-ink); }
-.outer-ring { border-color: #a99f91; }
-.inner-ring { border-color: var(--moss); }
-.done .inner-ring { border-color: var(--moss); }
-.dial::before { border-color: #8c857a; }
-.mountain { color: var(--basalt-ink); }
-.mountain small, .radius, .radius small { color: var(--moss-strong); }
-.target { border-color: var(--basalt-ink); }
-.target::before, .target::after { background: var(--basalt-ink); }
-.target i { background: var(--volcanic); box-shadow: 0 0 0 8px rgba(184, 97, 42, .16); }
-.target b { color: var(--volcanic); }
-.position-chip { border-color: var(--basalt-line); background: var(--basalt-surface); color: var(--basalt-ink); }
+.map-user-dot { background: var(--moss); border-color: var(--basalt-surface); box-shadow: 0 0 0 3px rgba(47, 107, 79, .25); }
+.map-user-dot::before { border-color: rgba(47, 107, 79, .45); }
+.result-distance { border-color: var(--moss); color: var(--moss-strong); }
 
 .info { border-color: var(--moss); color: var(--moss-strong); }
 .result > strong { color: var(--volcanic); }

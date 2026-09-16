@@ -98,31 +98,33 @@ test('keeps denied-permission guidance scrollable in a short landscape viewport'
 })
 
 for (const width of [360, 390, 430, 768]) {
-  test(`separates the oreum summary and compass at ${width}px`, async ({ page }) => {
+  test(`separates the oreum summary and map section at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 })
+    await page.route('**/api/v1/public/integrations', route => route.fulfill({
+      json: { kakao: { oauthEnabled: false, maps: { enabled: true, javascriptKey: null } } },
+    }))
     await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
-      json: { items: [{ id: 'oreum-1', name: '아주 긴 이름을 가진 검수용 오름입니다', region: '제주특별자치도', difficulty: '보통', synthetic: true, altitudeMeters: 123, summary: '긴 이름과 설명에서도 카드와 나침반이 서로 가리지 않아야 합니다.' }] },
+      json: { items: [{ id: 'oreum-1', name: '아주 긴 이름을 가진 검수용 오름입니다', region: '제주특별자치도', difficulty: '보통', synthetic: true, altitudeMeters: 123, summary: '긴 이름과 설명에서도 카드와 지도가 서로 가리지 않아야 합니다.' }] },
     }))
 
     await page.goto('/')
 
     const card = page.locator('.oreum-record')
-    const dial = page.locator('.dial')
+    const map = page.locator('.map-section')
     const cardBox = await card.boundingBox()
-    const dialBox = await dial.boundingBox()
+    const mapBox = await map.boundingBox()
     expect(cardBox).not.toBeNull()
-    expect(dialBox).not.toBeNull()
-    expect((cardBox?.y ?? 0) + (cardBox?.height ?? 0)).toBeLessThanOrEqual(dialBox?.y ?? 0)
-    expect(dialBox?.x ?? -1).toBeGreaterThanOrEqual(0)
-    expect((dialBox?.x ?? 0) + (dialBox?.width ?? 0)).toBeLessThanOrEqual(width)
+    expect(mapBox).not.toBeNull()
+    expect((cardBox?.y ?? 0) + (cardBox?.height ?? 0)).toBeLessThanOrEqual(mapBox?.y ?? 0)
+    expect(mapBox?.x ?? -1).toBeGreaterThanOrEqual(0)
+    expect((mapBox?.x ?? 0) + (mapBox?.width ?? 0)).toBeLessThanOrEqual(width)
     await expect(card.getByRole('heading', { name: '아주 긴 이름을 가진 검수용 오름입니다' })).toBeVisible()
-    await expect(dial.getByText('N', { exact: true })).toBeVisible()
-    await expect(dial.getByText('데모 판정 기준')).toBeVisible()
+    await expect(map.getByRole('heading', { name: '가상 인증 지점' })).toBeVisible()
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
   })
 }
 
-test('keeps the card and compass separate with enlarged text', async ({ page }) => {
+test('keeps the card and measured distance separate with enlarged text', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 1000 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(() => {
@@ -137,7 +139,7 @@ test('keeps the card and compass separate with enlarged text', async ({ page }) 
     })
   })
   await page.route('**/api/v1/oreums?size=1', route => route.fulfill({
-    json: { items: [{ id: 'oreum-1', name: '아주 긴 이름을 가진 검수용 오름입니다', region: '제주특별자치도', difficulty: '보통', synthetic: true, altitudeMeters: 123, summary: '긴 이름과 설명에서도 카드와 나침반이 서로 가리지 않아야 합니다.' }] },
+    json: { items: [{ id: 'oreum-1', name: '아주 긴 이름을 가진 검수용 오름입니다', region: '제주특별자치도', difficulty: '보통', synthetic: true, altitudeMeters: 123, summary: '긴 이름과 설명에서도 카드와 지도가 서로 가리지 않아야 합니다.' }] },
   }))
   await page.route('**/api/v1/oreums/oreum-1/location-challenges', route => route.fulfill({
     json: { id: 'challenge-1', nonce: 'nonce-1' },
@@ -149,26 +151,13 @@ test('keeps the card and compass separate with enlarged text', async ({ page }) 
   await page.evaluate(() => { document.body.style.zoom = '1.5' })
   await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
-  await expect(page.locator('.target b')).toHaveText('20m')
+  await expect(page.locator('.result-distance')).toHaveText('인증 지점과 약 20m')
 
   const cardBox = await page.locator('.oreum-record').boundingBox()
-  const dialBox = await page.locator('.dial').boundingBox()
-  expect((cardBox?.y ?? 0) + (cardBox?.height ?? 0)).toBeLessThanOrEqual(dialBox?.y ?? 0)
-  const mountainBox = await page.locator('.mountain').boundingBox()
-  const targetBox = await page.locator('.target').boundingBox()
-  const radiusBox = await page.locator('.radius').boundingBox()
-  const distanceBox = await page.locator('.target b').boundingBox()
-  const southBox = await page.locator('.south').boundingBox()
-  const overlaps = (left: NonNullable<typeof mountainBox>, right: NonNullable<typeof mountainBox>) =>
-    left.x < right.x + right.width && left.x + left.width > right.x
-      && left.y < right.y + right.height && left.y + left.height > right.y
-  expect(mountainBox).not.toBeNull()
-  expect(targetBox).not.toBeNull()
-  expect(radiusBox).not.toBeNull()
+  const resultBox = await page.locator('.result').boundingBox()
+  expect((cardBox?.y ?? 0) + (cardBox?.height ?? 0)).toBeLessThanOrEqual(resultBox?.y ?? 0)
+  const distanceBox = await page.locator('.result-distance').boundingBox()
   expect(distanceBox).not.toBeNull()
-  expect(southBox).not.toBeNull()
-  expect(overlaps(mountainBox!, targetBox!)).toBe(false)
-  expect(overlaps(mountainBox!, radiusBox!)).toBe(false)
-  expect(overlaps(distanceBox!, southBox!)).toBe(false)
+  expect(distanceBox!.x).toBeGreaterThanOrEqual(0)
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
 })

@@ -27,10 +27,10 @@ async function box(locator: Locator) {
 
 async function expectCertificationFlowDomOrder(page: Page) {
   const order = await page.locator('.hero-frame').evaluate((hero) =>
-    [...hero.querySelectorAll('.oreum-record, .result, .primary-action, .dial, .map-section, .steps')]
-      .map(element => [...element.classList].find(name => ['oreum-record', 'result', 'primary-action', 'dial', 'map-section', 'steps'].includes(name))),
+    [...hero.querySelectorAll('.oreum-record, .result, .primary-action, .map-section, .steps')]
+      .map(element => [...element.classList].find(name => ['oreum-record', 'result', 'primary-action', 'map-section', 'steps'].includes(name))),
   )
-  expect(order).toEqual(['oreum-record', 'result', 'primary-action', 'dial', 'map-section', 'steps'])
+  expect(order).toEqual(['oreum-record', 'result', 'primary-action', 'map-section', 'steps'])
 }
 
 test('puts the ready mobile action before decorative and map content in the first viewport', async ({ page }) => {
@@ -40,11 +40,10 @@ test('puts the ready mobile action before decorative and map content in the firs
 
   await expectCertificationFlowDomOrder(page)
 
-  const [card, result, action, dial, map, navigation] = await Promise.all([
+  const [card, result, action, map, navigation] = await Promise.all([
     box(page.locator('.oreum-record')),
     box(page.locator('.result')),
     box(page.getByRole('button', { name: 'GPS 위치 확인 시작' })),
-    box(page.locator('.dial')),
     box(page.locator('.map-section')),
     box(page.getByRole('navigation', { name: '주요 메뉴' })),
   ])
@@ -52,7 +51,6 @@ test('puts the ready mobile action before decorative and map content in the firs
   expect(card.y + card.height).toBeLessThanOrEqual(result.y)
   expect(result.y + result.height).toBeLessThanOrEqual(action.y)
   expect(action.y + action.height).toBeLessThanOrEqual(844)
-  expect(action.y + action.height).toBeLessThanOrEqual(dial.y)
   expect(action.y + action.height).toBeLessThanOrEqual(map.y)
   expect(action.y + action.height).toBeLessThanOrEqual(navigation.y)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -64,16 +62,16 @@ test('keeps desktop DOM and visual flow in certification priority order', async 
   await page.goto('/')
 
   await expectCertificationFlowDomOrder(page)
-  const [card, result, action, dial] = await Promise.all([
+  const [card, result, action, map] = await Promise.all([
     box(page.locator('.oreum-record')),
     box(page.locator('.result')),
     box(page.getByRole('button', { name: 'GPS 위치 확인 시작' })),
-    box(page.locator('.dial')),
+    box(page.locator('.map-section')),
   ])
 
   expect(card.y).toBeLessThanOrEqual(result.y)
   expect(result.y + result.height).toBeLessThanOrEqual(action.y)
-  expect(action.y + action.height).toBeLessThanOrEqual(dial.y)
+  expect(action.y + action.height).toBeLessThanOrEqual(map.y)
   expect(card.height).toBeLessThanOrEqual(450)
   expect(result.height).toBeGreaterThanOrEqual(100)
   expect(result.height).toBeLessThanOrEqual(160)
@@ -81,7 +79,7 @@ test('keeps desktop DOM and visual flow in certification priority order', async 
   expect(action.height).toBeLessThanOrEqual(100)
   expect(action.width).toBeGreaterThanOrEqual(700)
   expect(action.width).toBeLessThanOrEqual(800)
-  for (const gap of [result.y - (card.y + card.height), action.y - (result.y + result.height), dial.y - (action.y + action.height)]) {
+  for (const gap of [result.y - (card.y + card.height), action.y - (result.y + result.height), map.y - (action.y + action.height)]) {
     expect(gap).toBeGreaterThanOrEqual(12)
     expect(gap).toBeLessThanOrEqual(28)
   }

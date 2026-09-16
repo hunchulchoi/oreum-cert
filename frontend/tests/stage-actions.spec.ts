@@ -163,7 +163,7 @@ for (const verdict of ['QUALIFIED', 'REVIEW_REQUIRED'] as const) {
     await completeLocation(page)
 
     await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeFocused()
-    await expect(page.locator('.verification-flow')).toHaveCount(0)
+    await expect(page.locator('.result-distance')).toHaveText(`인증 지점과 약 ${verdict === 'QUALIFIED' ? 20 : 100}m`)
     if (verdict === 'REVIEW_REQUIRED') await expect(page.getByText('위치 인증 완료')).toHaveCount(0)
 
     await page.locator('#photos').setInputFiles({
