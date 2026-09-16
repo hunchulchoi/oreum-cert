@@ -39,6 +39,10 @@ class SessionActorIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        members.findByUserRef("session-member").ifPresent(existing -> {
+            members.delete(existing);
+            members.flush();
+        });
         members.save(Member.active("session-member", Instant.now()));
         var oreum = oreums.save(new Oreum(UUID.randomUUID(), "session-actor-test", "세션 오름", "제주", "초급", "테스트",
                 "요약", 10, null, true, OreumStatus.ACTIVE));

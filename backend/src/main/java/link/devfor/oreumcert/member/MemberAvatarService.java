@@ -9,14 +9,19 @@ import link.devfor.oreumcert.photo.ImageDimensions;
 import link.devfor.oreumcert.photo.ImageSanitizer;
 import link.devfor.oreumcert.photo.MinioPrivatePhotoStorage;
 import link.devfor.oreumcert.photo.PhotoUploadPolicy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class MemberAvatarService {
     private static final Duration LINK_EXPIRY = Duration.ofSeconds(120);
+    private static final Logger log = LoggerFactory.getLogger(MemberAvatarService.class);
     private final MemberRepository members;
     private final MinioPrivatePhotoStorage storage;
 
@@ -38,12 +43,10 @@ public class MemberAvatarService {
         var previous = member.getAvatarObjectKey();
         storage.put(key, sanitized.contentType(), sanitized.bytes().length, new ByteArrayInputStream(sanitized.bytes()));
         try {
-            deleteStale(previous, key);
             member.updateAvatar(key, sanitized.contentType(), now);
+            if (previous != null) scheduleReplacementCleanup(previous, key);
         } catch (RuntimeException failure) {
-            try {
-                storage.delete(key);
-            } catch (RuntimeException ignored) { }
+            deleteQuietly(key);
             throw failure;
         }
         return member;
@@ -63,8 +66,8 @@ public class MemberAvatarService {
     public Member remove(String userRef, Instant now) {
         var member = requireUsable(userRef);
         var previous = member.getAvatarObjectKey();
-        deleteStale(previous, null);
         member.clearAvatar(now);
+        if (previous != null) scheduleRemovalCleanup(previous);
         return member;
     }
 
@@ -77,9 +80,43 @@ public class MemberAvatarService {
         return member;
     }
 
-    private void deleteStale(String previous, String keep) {
-        if (previous == null || previous.equals(keep)) return;
-        storage.delete(previous);
+    private void scheduleReplacementCleanup(String previous, String created) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            storage.delete(previous);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                deleteQuietly(previous);
+            }
+
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) deleteQuietly(created);
+            }
+        });
+    }
+
+    private void scheduleRemovalCleanup(String objectKey) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            storage.delete(objectKey);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                deleteQuietly(objectKey);
+            }
+        });
+    }
+
+    private void deleteQuietly(String objectKey) {
+        try {
+            storage.delete(objectKey);
+        } catch (RuntimeException failure) {
+            log.warn("avatar object cleanup failed for {}", objectKey, failure);
+        }
     }
 
     private static String safeSegment(String userRef) {

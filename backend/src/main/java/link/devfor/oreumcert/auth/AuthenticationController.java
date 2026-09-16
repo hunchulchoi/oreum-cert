@@ -9,6 +9,7 @@ import java.time.Instant;
 import link.devfor.oreumcert.member.MemberAvatarService;
 import link.devfor.oreumcert.member.MemberRole;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -68,6 +69,7 @@ public class AuthenticationController {
     }
 
     @DeleteMapping("/me")
+    @Transactional
     @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.NO_CONTENT)
     public void withdraw(HttpSession session) {
         var userRef = userRef(session);

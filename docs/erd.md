@@ -55,6 +55,6 @@ erDiagram
 
 위치 판정의 입력 좌표·측정 시각·원본 정확도는 계산 중 메모리에만 존재합니다. DB에는 10m 단위로 반올림한 거리·정확도 요약과 판정 사유만 저장합니다.
 
-`members.avatar_object_key`/`avatar_content_type`은 회원이 등록한 프로필 사진의 비공개 저장소 위치만 가리킵니다. 이미지 바이트는 DB가 아니라 MinIO의 `private/avatars/` 객체에 있으며, 교체·삭제·탈퇴 시 이전 객체가 정리됩니다.
+`members.avatar_object_key`/`avatar_content_type`은 회원이 등록한 프로필 사진의 비공개 저장소 위치만 가리킵니다. 이미지 바이트는 DB가 아니라 MinIO의 `private/avatars/` 객체에 있으며, 교체·삭제·탈퇴 커밋 이후 이전 객체를 정리합니다. `members.version`은 낙관적 잠금 컬럼으로 동시 갱신 시 나중 커밋을 거부해 아바타 키의 lost update를 막습니다.
 
 `photo_records.content_hash`는 새 업로드 원본 바이트의 SHA-256만 저장합니다. 다른 인증에서 같은 해시가 발견되면 관리자 큐에는 익명 수량 신호만 표시하며, 방문 진위 판정이나 자동 반려에는 사용하지 않습니다. 기존 보존 사진에는 이 값이 비어 있을 수 있습니다.

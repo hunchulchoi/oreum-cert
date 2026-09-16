@@ -821,7 +821,9 @@ const App = {
         profile.value = null
         progress.value = null
         avatarUrl.value = null
+        avatarFailedUrl.value = null
         profileSetupOpen.value = false
+        profileBusy.value = false
         clearProfilePhoto()
         clearAuthenticatedSessionMarker()
         clearAuthResume()
@@ -856,8 +858,10 @@ const App = {
         avatarUrl.value = null
         return
       }
+      const generation = sessionGeneration
       try {
         const response = await fetch('/api/v1/me/avatar/access-link')
+        if (generation !== sessionGeneration || !profile.value?.hasAvatar) return
         if (!response.ok) {
           avatarUrl.value = null
           return
@@ -865,7 +869,7 @@ const App = {
         const data = await response.json() as { url?: string }
         avatarUrl.value = typeof data.url === 'string' ? data.url : null
       } catch {
-        avatarUrl.value = null
+        if (generation === sessionGeneration) avatarUrl.value = null
       }
     }
 
@@ -985,6 +989,7 @@ const App = {
       if (profileBusy.value || !profile.value?.hasAvatar) return
       profileBusy.value = true
       profileStatus.value = ''
+      const generation = sessionGeneration
       try {
         const response = await fetch('/api/v1/me/avatar', { method: 'DELETE' })
         if (response.status === 401) {
@@ -996,14 +1001,15 @@ const App = {
           profileStatus.value = '프로필 사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.'
           return
         }
+        if (generation !== sessionGeneration) return
         profile.value = { ...profile.value, hasAvatar: false }
         avatarUrl.value = null
         avatarFailedUrl.value = null
         profileStatus.value = '프로필 사진을 삭제했습니다.'
       } catch {
-        profileStatus.value = '프로필 사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+        if (generation === sessionGeneration) profileStatus.value = '프로필 사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.'
       } finally {
-        profileBusy.value = false
+        if (generation === sessionGeneration) profileBusy.value = false
       }
     }
 
