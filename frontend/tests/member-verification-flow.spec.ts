@@ -40,6 +40,9 @@ async function stubSignedInMember(page: Page, verifications: unknown[] = []) {
   await page.route('**/api/v1/me/profile', route => route.fulfill({
     json: { userRef: 'member-1', displayName: '검수회원' },
   }))
+  await page.route('**/api/v1/me/progress', route => route.fulfill({
+    json: { approvedOreums: 2, totalOreums: 100, earnedBadges: [1] },
+  }))
   await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: verifications }))
 }
 
@@ -66,7 +69,7 @@ async function stubQualifiedLocation(page: Page) {
 async function completeLocation(page: Page) {
   await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
-  await expect(page.getByText('데모 판정 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeFocused()
 }
 
 test('shows receipt id and server review status after photo submission without a review placeholder', async ({ page }) => {
@@ -99,10 +102,8 @@ test('shows receipt id and server review status after photo submission without a
 
   await expect(page.getByTestId('receipt-id')).toHaveText(VERIFICATION_ID)
   await expect(page.getByTestId('review-status')).toHaveText('검토 대기')
-  const progressItems = page.getByRole('list', { name: '인증 진행 상황' }).getByRole('listitem')
-  await expect(progressItems.nth(1)).toContainText('접수 완료')
-  await expect(progressItems.first()).not.toHaveAttribute('aria-current', 'step')
-  await expect(progressItems.nth(1)).not.toHaveAttribute('aria-current', 'step')
+  await expect(page.getByRole('list', { name: '인증 진행 상황' })).toHaveCount(0)
+  await expect(page.getByText('사진 접수가 완료됐어요')).toBeVisible()
   await expect(page.getByRole('button', { name: '인증 기록 보기' })).toBeVisible()
   await expect(page.locator('#photos')).toBeHidden()
   await expect(page.getByText('간단한 한 줄 리뷰')).toHaveCount(0)
@@ -147,6 +148,11 @@ test('record view shows the restored verification details', async ({ page }) => 
   await expect(record.getByText('승인됨')).toBeVisible()
   await expect(record.getByText('현장 확인 완료')).toBeVisible()
   await expect(record.getByText('1장')).toBeVisible()
+  await expect(record.getByRole('heading', { name: '인증 앨범' })).toBeVisible()
+  await expect(record.getByText('대표 사진')).toBeVisible()
+  await expect(record.getByRole('heading', { name: '오름 배지' })).toBeVisible()
+  await expect(record.getByText('2 / 100개 승인')).toBeVisible()
+  await expect(record.getByText('1개')).toHaveClass(/earned/)
   await expect(record.getByTestId('record-updated-at')).not.toHaveText('2026-09-14T08:00:00Z')
   await expect(record.getByTestId('record-location')).toHaveText('위치 확인 완료')
 })

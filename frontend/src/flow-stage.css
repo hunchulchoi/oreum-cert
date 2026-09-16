@@ -1,0 +1,43 @@
+.result--out-of-range {
+  border-color: #b8612a;
+}
+
+.result--out-of-range > strong,
+.result--out-of-range .result-visual > b {
+  color: #b8612a;
+}
+
+.receipt-heading__eyebrow {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: #2f6b4f;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.receipt-heading__status {
+  display: block;
+  color: #26312d;
+  font-size: 20px;
+}
+
+.record-collection,
+.record-progress {
+  margin-top: 22px;
+  border-top: 1px solid #cfc5b6;
+  padding-top: 18px;
+}
+
+.record-collection h3,
+.record-progress h3 { margin: 0 0 10px; font-size: 16px; }
+.record-collection p,
+.record-progress p { margin: 0; color: #65706a; font-size: 14px; }
+.record-collection ul,
+.record-progress ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.record-collection li { display: grid; grid-template-columns: 24px 1fr; gap: 2px 8px; width: 132px; padding: 10px; border: 1px solid #cfc5b6; border-radius: 10px; }
+.record-collection li > span { grid-row: span 2; color: #b8612a; font-size: 20px; }
+.record-collection li small { color: #65706a; font-size: 11px; }
+.record-progress progress { width: 100%; height: 10px; margin-top: 12px; accent-color: #2f6b4f; }
+.record-progress li { border: 1px solid #cfc5b6; border-radius: 999px; padding: 5px 9px; color: #65706a; font-size: 12px; }
+.record-progress li.earned { border-color: #2f6b4f; background: #dce8df; color: #24543e; font-weight: 800; }

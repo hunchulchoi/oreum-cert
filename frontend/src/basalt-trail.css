@@ -1,0 +1,122 @@
+/* OREUM-45: Basalt Trail light theme */
+:root {
+  --basalt-canvas: #f6f1e8;
+  --basalt-surface: #fffdf8;
+  --basalt-surface-muted: #eee7db;
+  --basalt-ink: #26312d;
+  --basalt-muted: #65706a;
+  --basalt-line: #cfc5b6;
+  --moss: #2f6b4f;
+  --moss-strong: #24543e;
+  --moss-soft: #dce8df;
+  --volcanic: #b8612a;
+  --volcanic-soft: #f2dfd1;
+}
+
+:root, body, .app { color: var(--basalt-ink); background: var(--basalt-canvas); }
+
+.hero-frame {
+  background-color: var(--basalt-canvas);
+  background-image:
+    radial-gradient(circle at 76% 28%, rgba(184, 97, 42, .10), transparent 28%),
+    radial-gradient(circle at 13% 72%, rgba(47, 107, 79, .09), transparent 33%),
+    linear-gradient(135deg, rgba(38, 49, 45, .035) 1px, transparent 1px);
+  background-size: auto, auto, 18px 18px;
+}
+.hero-frame::before { background: linear-gradient(180deg, rgba(246, 241, 232, .02), rgba(246, 241, 232, .72)); }
+
+.header p, .demo span, .member-name, .logout-status, .privacy, .navigation-status,
+.oreum-record small, .oreum-record p, .oreum-record dd, .result p, .steps-heading p,
+.steps article em, .map-heading p, .receipt-heading p, .receipt dt, .record-view__panel dt,
+.photo-submit small, .photo-submit p, .photo-picker label small, .photo-retention__status,
+.oreum-discovery__point, .oreum-discovery__item em, .oreum-discovery__item small {
+  color: var(--basalt-muted);
+}
+
+.demo-disclosure, .auth-notice, .photo-errors, .photo-submit__lock {
+  border-color: #d6ae91;
+  background: var(--volcanic-soft);
+  color: #653515;
+}
+.demo-disclosure b, .synthetic-chip, .auth-notice a, .photo-errors h3, .photo-errors li,
+.oreum-state--message > span, .map-status { color: var(--volcanic); }
+.synthetic-chip { border-color: var(--volcanic); }
+
+.oreum-record, .result, .map-section, .receipt, .oreum-discovery, .oreum-state,
+.photo-picker, .photo-preview, .photo-retention, .oreum-discovery__item,
+.permission-modal__panel, .record-view__panel {
+  border-color: var(--basalt-line);
+  background: var(--basalt-surface);
+  box-shadow: 0 16px 38px rgba(66, 54, 42, .10);
+}
+.oreum-record hr { border-color: var(--basalt-line); }
+.oreum-record em { border-color: var(--moss); background: var(--moss-soft); color: var(--moss-strong); }
+
+.dial { color: var(--basalt-ink); }
+.outer-ring { border-color: #a99f91; }
+.inner-ring { border-color: var(--moss); }
+.done .inner-ring { border-color: var(--moss); }
+.dial::before { border-color: #8c857a; }
+.mountain { color: var(--basalt-ink); }
+.mountain small, .radius, .radius small { color: var(--moss-strong); }
+.target { border-color: var(--basalt-ink); }
+.target::before, .target::after { background: var(--basalt-ink); }
+.target i { background: var(--volcanic); box-shadow: 0 0 0 8px rgba(184, 97, 42, .16); }
+.target b { color: var(--volcanic); }
+.position-chip { border-color: var(--basalt-line); background: var(--basalt-surface); color: var(--basalt-ink); }
+
+.info { border-color: var(--moss); color: var(--moss-strong); }
+.result > strong { color: var(--volcanic); }
+.result > strong small { color: var(--basalt-muted); }
+.steps article > b { border-color: #9b9f97; background: var(--basalt-surface); color: var(--basalt-muted); }
+.steps article.active > b { border-color: var(--moss); background: var(--moss); color: #fffdf8; }
+.step-line i { border-color: #9ca69f; }
+.step-icon { border-color: #9ca69f; color: var(--basalt-ink); }
+.steps article.active em { color: var(--moss-strong); }
+
+.primary-action, .record-action, .photo-submit button, .permission-modal__panel button:not(.permission-modal__close),
+.oreum-state--message button, .oreum-discovery__controls button, .oreum-discovery__status button,
+.oreum-switch-actions__confirm, .kakao-login {
+  border-color: var(--moss) !important;
+  background: var(--moss) !important;
+  color: #fffdf8 !important;
+  box-shadow: 0 10px 22px rgba(47, 107, 79, .20);
+  transition: background-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+.primary-action:hover, .record-action:hover, .photo-submit button:hover,
+.permission-modal__panel button:not(.permission-modal__close):hover, .oreum-state--message button:hover,
+.oreum-discovery__controls button:hover, .oreum-discovery__status button:hover,
+.oreum-switch-actions__confirm:hover, .kakao-login:hover { background: var(--moss-strong) !important; transform: translateY(-1px); }
+.primary-action:active, .record-action:active, .photo-submit button:active,
+.permission-modal__panel button:not(.permission-modal__close):active, .oreum-state--message button:active,
+.oreum-discovery__controls button:active, .oreum-discovery__status button:active,
+.oreum-switch-actions__confirm:active, .kakao-login:active { transform: translateY(0) scale(.98); }
+
+.map-retry, .logout, .oreum-switch-actions button:not(.oreum-switch-actions__confirm),
+.photo-preview button, .photo-picker input::file-selector-button {
+  border-color: var(--basalt-line);
+  background: var(--basalt-surface-muted);
+  color: var(--basalt-ink);
+}
+.oreum-discovery__controls input { border-color: var(--basalt-line); background: var(--basalt-surface); color: var(--basalt-ink); }
+.oreum-discovery__item[aria-current='true'], .photo-preview--cover { border-color: var(--moss); box-shadow: inset 0 0 0 1px var(--moss); }
+.photo-preview input[type='radio'] { accent-color: var(--moss); }
+.kakao-map { background: #d9dfd2; }
+
+.permission-modal__backdrop, .record-view { background: rgba(38, 49, 45, .44); }
+.permission-modal__close, .record-view__close { color: var(--basalt-ink); }
+.permission-modal__steps li { color: var(--basalt-ink); }
+.permission-modal__steps li::before { background: var(--volcanic); color: #fffdf8; }
+
+button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible {
+  outline-color: var(--moss) !important;
+}
+
+nav { border-color: var(--basalt-line); background: rgba(255, 253, 248, .96); }
+.nav-item { color: var(--basalt-muted); }
+.nav-item.active { color: var(--moss); }
+.photo-submit { background: var(--basalt-canvas); }
+
+@media (max-width: 599px) {
+  .hero-frame { background-size: auto, auto, 14px 14px; }
+}

@@ -2,6 +2,8 @@ import { computed, createApp, nextTick, onBeforeUnmount, onMounted, ref, watch }
 import './style.css'
 import './hero-adjust.css'
 import './logo.css'
+import './basalt-trail.css'
+import './flow-stage.css'
 
 type Oreum = { id: string; name: string; region: string; difficulty: string; altitudeMeters: number; summary: string; synthetic: boolean }
 type DiscoveryItem = Oreum & {
@@ -12,6 +14,7 @@ type DiscoveryItem = Oreum & {
 type MapLocation = { latitude: number; longitude: number; label: string; radiusMeters: number }
 type IntegrationSettings = { kakao: { oauthEnabled: boolean; maps: { enabled: boolean; javascriptKey: string | null } } }
 type Profile = { userRef: string; displayName: string | null }
+type ProgressSnapshot = { approvedOreums: number; totalOreums: number; earnedBadges: number[] }
 type VerificationStatus = 'UPLOADED' | 'PROCESSING' | 'REVIEW_PENDING' | 'APPROVED' | 'REJECTED'
 type LocationVerdict = 'QUALIFIED' | 'OUT_OF_RANGE' | 'REVIEW_REQUIRED'
 type MyVerification = {
@@ -185,6 +188,7 @@ const App = {
     const locationTrigger = ref<HTMLElement | null>(null)
     const integrations = ref<IntegrationSettings | null>(null)
     const profile = ref<Profile | null>(null)
+    const progress = ref<ProgressSnapshot | null>(null)
     const integrationsResolved = ref(false)
     const profileResolved = ref(false)
     const initialUrl = new URL(window.location.href)
@@ -202,6 +206,7 @@ const App = {
     const mapReady = ref(false)
     const mapLoading = ref(false)
     const verdict = ref<'QUALIFIED' | 'REVIEW_REQUIRED' | null>(null)
+    const outOfRange = ref(false)
     const distanceBucket = ref<number | null>(null)
     const radiusMeters = computed(() => mapLocation.value?.radiusMeters ?? null)
     const photoInput = ref<HTMLInputElement | null>(null)
@@ -214,23 +219,37 @@ const App = {
     const dialDistance = computed(() => distanceBucket.value === null ? '—' : distanceBucket.value + 'm')
     const dialRadius = computed(() => radiusMeters.value === null ? '—' : radiusMeters.value + 'm')
     const dialLabel = computed(() => radiusMeters.value === null ? 'GPS 인증 반경 확인 중' : `GPS 인증 반경 ${radiusMeters.value}m`)
-    const resultBadge = computed(() => !measured.value ? '—' : verdict.value === 'QUALIFIED' ? '완료' : '검토 필요')
+    const resultBadge = computed(() => outOfRange.value ? '범위 밖' : !measured.value ? '—' : verdict.value === 'QUALIFIED' ? '완료' : '검토 필요')
+    const locationStageTitle = computed(() => outOfRange.value
+      ? '인증 범위 밖입니다.'
+      : measured.value ? '데모 위치 판정 결과' : '인증 지점에서 위치를 확인해 주세요.')
     const resultAnnouncement = computed(() => {
+      if (outOfRange.value) return `인증 범위 밖입니다. ${status.value}`
       if (!measured.value) return `데모 위치 판정 측정 전. ${status.value}`
       const distance = distanceBucket.value === null ? '' : ` 거리 약 ${distanceBucket.value}미터.`
       return verdict.value === 'QUALIFIED'
         ? `데모 위치 판정 적합.${distance}`
         : `데모 위치 판정 검토 필요.${distance} 현장 사진을 첨부해 주세요.`
     })
-    const stepOneState = computed(() => !measured.value ? '진행 전' : verdict.value === 'QUALIFIED' ? '확인 완료' : '검토 필요')
+    const stepOneState = computed(() => outOfRange.value ? '범위 밖' : !measured.value ? '진행 전' : verdict.value === 'QUALIFIED' ? '확인 완료' : '검토 필요')
     const stepTwoState = computed(() => submitted.value ? '접수 완료' : measured.value ? '사진을 첨부해요' : '곧 진행돼요')
-    const ctaLabel = computed(() => busy.value ? 'GPS 위치 측정 중…' : permissionCheckBusy.value ? '위치 권한 확인 중…' : measured.value ? '현장 사진 선택하기' : 'GPS 위치 확인 시작')
+    const ctaLabel = computed(() => busy.value ? 'GPS 위치 측정 중…' : permissionCheckBusy.value ? '위치 권한 확인 중…' : measured.value ? '현장 사진 선택하기' : outOfRange.value ? '인증 지점 다시 확인' : 'GPS 위치 확인 시작')
     const canStartCertification = computed(() => Boolean(profile.value)
       || (profileResolved.value && integrationsResolved.value && integrations.value?.kakao.oauthEnabled === false))
     const receiptVisible = computed(() => submitted.value && verificationId.value !== null)
     const reviewStatusLabel = computed(() => receiptStatusUnavailable.value
       ? '상태를 불러오지 못함'
       : activeVerification.value ? verificationStatusLabel(activeVerification.value.status) : '상태 확인 중')
+    const receiptHeadline = computed(() => {
+      if (receiptStatusUnavailable.value) return '사진 제출이 완료됐어요'
+      switch (activeVerification.value?.status) {
+        case 'APPROVED': return '인증이 완료됐어요'
+        case 'REJECTED': return '인증이 반려됐어요'
+        case 'REVIEW_PENDING':
+        case 'PROCESSING': return '사진 접수가 완료됐어요'
+        default: return '사진 제출이 완료됐어요'
+      }
+    })
     const formattedUpdatedAt = computed(() => activeVerification.value ? formatKoreanDateTime(activeVerification.value.updatedAt) : '')
     const formattedLocationVerdict = computed(() => activeVerification.value?.location ? locationVerdictLabel(activeVerification.value.location.verdict) : '위치 기록 없음')
     const photoCountLabel = computed(() => `${activeVerification.value?.album.photos.length ?? 0}장`)
@@ -266,6 +285,7 @@ const App = {
       try {
         if (loadedProfile) {
           profile.value = loadedProfile
+          void loadProgress()
           try { sessionStorage.setItem(AUTHENTICATED_SESSION_MARKER, 'true') } catch { /* Storage can be unavailable in private contexts. */ }
           if (loginResult === 'kakao') authNotice.value = '카카오 로그인이 완료되었습니다.'
         } else if (loginResult === 'kakao') {
@@ -420,6 +440,7 @@ const App = {
       challengeId.value = null
       measured.value = false
       verdict.value = null
+      outOfRange.value = false
       distanceBucket.value = null
       status.value = '로그인이 복구되었습니다. 위치를 다시 확인해 주세요.'
       await nextTick()
@@ -460,6 +481,7 @@ const App = {
       challengeId.value = null
       measured.value = false
       verdict.value = null
+      outOfRange.value = false
       distanceBucket.value = null
       clearPhotos()
       uploadStatus.value = ''
@@ -475,6 +497,12 @@ const App = {
       locationPermissionDenied.value = false
       permissionCheckBusy.value = false
       status.value = 'GPS 버튼을 누르면 합성 데이터 기준의 데모 위치 판정을 시작합니다.'
+    }
+
+    async function restartCertification() {
+      resetCertificationProgress()
+      await nextTick()
+      primaryActionButton.value?.focus()
     }
 
     function invalidateInFlightCertification() {
@@ -665,6 +693,7 @@ const App = {
       receiptStatusUnavailable.value = false
       if (record.location) {
         measured.value = record.location.verdict !== 'OUT_OF_RANGE'
+        outOfRange.value = record.location.verdict === 'OUT_OF_RANGE'
         verdict.value = record.location.verdict === 'QUALIFIED' ? 'QUALIFIED' : record.location.verdict === 'REVIEW_REQUIRED' ? 'REVIEW_REQUIRED' : null
         distanceBucket.value = record.location.distanceBucketMeters
       }
@@ -744,6 +773,19 @@ const App = {
       }
     }
 
+    async function loadProgress() {
+      try {
+        const response = await fetch('/api/v1/me/progress')
+        if (!response.ok) return
+        const snapshot = await response.json() as ProgressSnapshot
+        if (typeof snapshot.approvedOreums === 'number'
+          && typeof snapshot.totalOreums === 'number'
+          && Array.isArray(snapshot.earnedBadges)) progress.value = snapshot
+      } catch {
+        // Progress is an optional enhancement to the record view.
+      }
+    }
+
     async function retryMap() {
       if (!oreum.value || mapLoading.value) return
       mapStatus.value = ''
@@ -760,6 +802,7 @@ const App = {
         if (!response.ok) throw new Error('logout failed')
         sessionGeneration += 1
         profile.value = null
+        progress.value = null
         clearAuthenticatedSessionMarker()
         clearAuthResume()
         activeVerification.value = null
@@ -769,6 +812,7 @@ const App = {
         recordOpen.value = false
         measured.value = false
         verdict.value = null
+        outOfRange.value = false
         distanceBucket.value = null
         challengeId.value = null
         clearPhotos()
@@ -793,6 +837,7 @@ const App = {
       let shouldFocusPhotos = false
       if (!locationTrigger.value) locationTrigger.value = document.activeElement instanceof HTMLElement ? document.activeElement : null
       busy.value = true
+      outOfRange.value = false
       locationPermissionDenied.value = false
       status.value = '위치 권한을 확인하는 중입니다.'
       try {
@@ -838,6 +883,8 @@ const App = {
         const decision = await response.json()
         if (generation !== sessionGeneration) return
         if (decision.verdict === 'OUT_OF_RANGE') {
+          outOfRange.value = true
+          distanceBucket.value = decision.distanceBucketMeters ?? null
           status.value = oreum.value.synthetic
             ? '데모 판정 범위를 벗어났습니다. 가상 인증 지점에 가까워진 뒤 다시 시도해 주세요.'
             : '데모 판정 범위를 벗어났습니다. 인증 지점에 가까워진 뒤 다시 시도해 주세요.'
@@ -1053,6 +1100,7 @@ const App = {
         if (generation !== sessionGeneration) return
         receiptStatusUnavailable.value = refreshed === null
         if (!refreshed) activeVerification.value = null
+        void loadProgress()
         uploadStatus.value = refreshed
           ? `접수 번호 ${submittedVerificationId} · ${verificationStatusLabel(refreshed.status)}`
           : `접수 번호 ${submittedVerificationId} · 상태를 불러오지 못했습니다.`
@@ -1149,7 +1197,7 @@ const App = {
       await syncNavigationFromUrl()
     }
 
-    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, discoveryQuery, discoveryItems, discoveryState, discoveryMessage, discoveryBusy, discoveryRetryButton, searchOreums, requestOreumSelection, oreumSwitchOpen, oreumSwitchCancelButton, cancelOreumSwitch, confirmOreumSwitch, status, busy, measured, verdict, distanceBucket, radiusMeters, photoInput, cameraInput, photoSection, photoHeading, primaryActionButton, receiptHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, resultAnnouncement, stepOneState, stepTwoState, ctaLabel, canStartCertification, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, integrationsResolved, profile, profileResolved, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, receiptRefreshBusy, retryReceiptStatus, reviewStatusLabel, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, recordOpen, recordCloseButton, recordAction, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton }
+    return { oreum, oreumLoadState, oreumLoadMessage, oreumRetryBusy, oreumRetryButton, refreshInitialOreum, discoveryQuery, discoveryItems, discoveryState, discoveryMessage, discoveryBusy, discoveryRetryButton, searchOreums, requestOreumSelection, oreumSwitchOpen, oreumSwitchCancelButton, cancelOreumSwitch, confirmOreumSwitch, status, busy, measured, verdict, outOfRange, distanceBucket, radiusMeters, photoInput, cameraInput, photoSection, photoHeading, primaryActionButton, receiptHeading, photoEditingLocked, photoRejections, coverPhotoId, primaryAction, dialDistance, dialRadius, dialLabel, resultBadge, locationStageTitle, resultAnnouncement, stepOneState, stepTwoState, ctaLabel, canStartCertification, locationPermissionPreflight, locationPermissionDenied, permissionCheckBusy, permissionCloseButton, permissionRequestButton, trapPermissionModalFocus, closePermissionModal, openLocationPermissionPreflight, requestLocationPermission, photos, uploadBusy, uploadRetryLocked, uploadStatus, verificationId, submitted, selectPhotos, removePhoto, selectCover, submitPhotos, integrations, integrationsResolved, profile, profileResolved, authNotice, logoutBusy, logoutStatus, mapElement, mapLocation, mapStatus, mapReady, mapLoading, retryMap, logout, activeVerification, receiptVisible, receiptRefreshBusy, retryReceiptStatus, reviewStatusLabel, receiptHeadline, formattedUpdatedAt, formattedLocationVerdict, photoCountLabel, progress, recordOpen, recordCloseButton, recordAction, openRecordView, closeRecordView, openCertificationView, navigationSection, navigationStatus, certificationNavigationButton, restartCertification }
   },
   template: `
     <main class="app">
@@ -1212,13 +1260,14 @@ const App = {
           <button ref="oreumRetryButton" type="button" :disabled="oreumRetryBusy" @click="refreshInitialOreum">{{ oreumRetryBusy ? '불러오는 중…' : '오름 다시 불러오기' }}</button>
         </section>
         <template v-else-if="oreumLoadState === 'ready'">
+        <template v-if="!measured && !submitted">
         <section class="verification-flow" aria-label="오름 인증">
           <aside class="oreum-record">
             <small>선택한 오름</small><span v-if="oreum?.synthetic" class="synthetic-chip">가상 오름</span><h1>{{ oreum?.name }}</h1><b>{{ oreum?.synthetic ? '가상 설정 고도 ' : '해발 ' }}{{ oreum?.altitudeMeters }}m</b>
             <em>{{ oreum?.difficulty }}</em><p>{{ oreum?.summary }}</p>
             <hr><dl><div><dt>▲</dt><dd>{{ oreum?.synthetic ? '가상 설정 지역 · ' : '' }}{{ oreum?.region }}</dd></div><div><dt>●</dt><dd>{{ mapLocation ? (mapLocation.label + ' · 인증 반경 ' + mapLocation.radiusMeters + 'm') : '실제 인증 지점 정보 미제공' }}</dd></div><div><dt>▤</dt><dd>실제 소요 시간 정보 미제공</dd></div></dl>
           </aside>
-          <section class="result"><span class="info" aria-hidden="true">i</span><div class="result-visual" aria-hidden="true"><b>{{ measured ? '데모 위치 판정 결과' : '데모 위치 판정을 시작해\u00a0주세요.' }}</b><p>{{ status }}</p></div><strong class="result-visual" aria-hidden="true">{{ resultBadge }}<small v-if="!measured">아직 측정 전</small></strong><p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ resultAnnouncement }}</p></section>
+          <section class="result" :class="{ 'result--out-of-range': outOfRange }"><span class="info" aria-hidden="true">i</span><div class="result-visual" aria-hidden="true"><b>{{ locationStageTitle }}</b><p>{{ status }}</p></div><strong class="result-visual" aria-hidden="true">{{ resultBadge }}<small v-if="!measured && !outOfRange">아직 측정 전</small></strong><p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ resultAnnouncement }}</p></section>
           <a v-if="profileResolved && !profile && integrations?.kakao.oauthEnabled" class="primary-action primary-action--link" href="/api/v1/auth/kakao">카카오 로그인하고 인증 시작</a>
           <button v-else-if="canStartCertification && !submitted && (!measured || photos.length === 0)" ref="primaryActionButton" class="primary-action" @click="primaryAction" :disabled="busy || permissionCheckBusy || !oreum" :aria-busy="busy || permissionCheckBusy">{{ ctaLabel }}</button>
           <div class="dial" :class="{ done: verdict === 'QUALIFIED', review: verdict === 'REVIEW_REQUIRED' }" :aria-label="dialLabel">
@@ -1265,21 +1314,22 @@ const App = {
             </li>
           </ul>
         </section>
+        </template>
         <section v-if="receiptVisible" class="receipt" aria-labelledby="receipt-title">
-          <div class="receipt-heading"><h2 id="receipt-title" ref="receiptHeading" tabindex="-1">인증 접수</h2><p>합성 데이터 데모 기록이며 실제 방문 증명이 아닙니다.</p></div>
+          <div class="receipt-heading"><span class="receipt-heading__eyebrow">사진 제출 완료</span><h2 id="receipt-title" ref="receiptHeading" tabindex="-1">인증 접수</h2><strong class="receipt-heading__status">{{ receiptHeadline }}</strong><p>접수 상태를 기록에서 확인할 수 있어요. 합성 데이터 데모이며 실제 방문 증명이 아닙니다.</p></div>
           <dl>
             <div><dt>접수 번호</dt><dd data-testid="receipt-id">{{ verificationId }}</dd></div>
             <div><dt>검토 상태</dt><dd data-testid="review-status">{{ reviewStatusLabel }}</dd></div>
             <div v-if="activeVerification?.reason"><dt>사유</dt><dd data-testid="review-reason">{{ activeVerification.reason }}</dd></div>
           </dl>
-          <button v-if="profile && activeVerification" ref="recordAction" type="button" class="record-action" @click="openRecordView">인증 기록 보기</button>
+          <button v-if="profile && activeVerification?.status === 'REJECTED'" type="button" class="record-action" @click="restartCertification">다시 인증하기</button>
+          <button v-else-if="profile && activeVerification" ref="recordAction" type="button" class="record-action" @click="openRecordView">인증 기록 보기</button>
           <button v-else-if="profile" type="button" class="record-action" :disabled="receiptRefreshBusy" :aria-busy="receiptRefreshBusy" @click="retryReceiptStatus">{{ receiptRefreshBusy ? '검토 상태 불러오는 중…' : '검토 상태 다시 불러오기' }}</button>
         </section>
         <p class="privacy">▣ 위치와 사진은 데모 판정·기록에만 사용되며, 실제 탐방이나 안전 판단을 증명하지 않습니다.</p>
         </template>
         <p v-if="navigationStatus" class="navigation-status" role="status">{{ navigationStatus }}</p>
         <nav aria-label="주요 메뉴"><button ref="certificationNavigationButton" type="button" class="nav-item" :class="{ active: navigationSection === 'certification' }" :aria-current="navigationSection === 'certification' ? 'page' : undefined" @click="openCertificationView"><span class="nav-icon" aria-hidden="true">⌂</span><span>오름 인증</span></button><button type="button" class="nav-item" :class="{ active: navigationSection === 'record' }" :aria-current="navigationSection === 'record' ? 'page' : undefined" @click="openRecordView"><span class="nav-icon" aria-hidden="true">⌑</span><span>인증 기록</span></button></nav>
-      </section>
       <section v-if="canStartCertification && measured && !submitted" ref="photoSection" class="photo-submit" aria-labelledby="photo-title">
         <div class="photo-submit__heading"><h2 id="photo-title" ref="photoHeading" tabindex="-1">현장 사진 추가</h2><small>JPEG · PNG · WebP / 장당 10MB · 최대 10장</small></div>
         <div class="photo-pickers">
@@ -1312,6 +1362,7 @@ const App = {
         </aside>
         <button class="photo-submit__action" @click="submitPhotos" :disabled="uploadBusy || !photos.length" :aria-busy="uploadBusy">{{ uploadBusy ? '사진 제출 중…' : '사진 제출' }}</button>
       </section>
+      </section>
       <section v-if="recordOpen && activeVerification" class="record-view" role="dialog" aria-modal="true" aria-labelledby="record-title" @keydown.esc="closeRecordView" @keydown.tab="trapPermissionModalFocus">
         <div class="record-view__panel">
           <button ref="recordCloseButton" type="button" class="record-view__close" aria-label="기록 닫기" @click="closeRecordView">×</button>
@@ -1324,6 +1375,8 @@ const App = {
             <div><dt>사진</dt><dd>{{ photoCountLabel }}</dd></div>
             <div v-if="activeVerification.reason"><dt>사유</dt><dd>{{ activeVerification.reason }}</dd></div>
           </dl>
+          <section class="record-collection" aria-labelledby="album-title"><h3 id="album-title">인증 앨범</h3><p v-if="!activeVerification.album.photos.length">등록된 현장 사진이 없어요.</p><ul v-else><li v-for="photo in activeVerification.album.photos" :key="photo.photoId"><span aria-hidden="true">▧</span><b>{{ photo.cover ? '대표 사진' : '현장 사진' }}</b><small>{{ photo.contentType }}</small></li></ul></section>
+          <section class="record-progress" aria-labelledby="badge-title"><h3 id="badge-title">오름 배지</h3><template v-if="progress"><p>{{ progress.approvedOreums }} / {{ progress.totalOreums }}개 승인</p><progress :value="progress.approvedOreums" :max="progress.totalOreums">{{ progress.approvedOreums }} / {{ progress.totalOreums }}</progress><ul><li v-for="threshold in [1, 10, 30, 100]" :key="threshold" :class="{ earned: progress.earnedBadges.includes(threshold) }">{{ threshold }}개</li></ul></template><p v-else>승인 기록을 불러오는 중이에요.</p></section>
         </div>
       </section>
     </main>`

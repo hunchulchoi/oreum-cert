@@ -131,7 +131,8 @@ class PhotoControllerTest {
         record.transitionTo(VerificationStatus.REVIEW_PENDING, null, Instant.EPOCH);
         when(verificationRepo.findById(verificationId)).thenReturn(Optional.of(record));
 
-        var authorization = new VerificationUploadAuthorization(verificationRepo);
+        var authorization = new VerificationUploadAuthorization(verificationRepo,
+                mock(link.devfor.oreumcert.location.LocationChallengeRepository.class));
         var uploads = mock(PhotoUploadService.class);
         when(uploads.existingBatchCountIfEquivalent(eq(verificationId), anyList())).thenReturn(1);
 
@@ -153,7 +154,8 @@ class PhotoControllerTest {
         record.transitionTo(VerificationStatus.REVIEW_PENDING, null, Instant.EPOCH);
         when(verificationRepo.findById(verificationId)).thenReturn(Optional.of(record));
 
-        var authorization = new VerificationUploadAuthorization(verificationRepo);
+        var authorization = new VerificationUploadAuthorization(verificationRepo,
+                mock(link.devfor.oreumcert.location.LocationChallengeRepository.class));
         var uploads = mock(PhotoUploadService.class);
         when(uploads.existingBatchCountIfEquivalent(eq(verificationId), anyList()))
                 .thenThrow(new PhotoUploadConflictException());

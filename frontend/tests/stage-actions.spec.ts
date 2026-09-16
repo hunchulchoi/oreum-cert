@@ -152,7 +152,7 @@ test('the GPS action reports measurement progress and deduplicates activation', 
   expect(challenges).toBe(1)
   await expect.poll(() => page.evaluate(() => (window as Window & { __locationReady: () => boolean }).__locationReady())).toBe(true)
   await page.evaluate(() => (window as Window & { __finishLocation: () => void }).__finishLocation())
-  await expect(page.getByRole('button', { name: '현장 사진 선택하기' })).toBeEnabled()
+  await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeFocused()
 })
 
 for (const verdict of ['QUALIFIED', 'REVIEW_REQUIRED'] as const) {
@@ -162,21 +162,15 @@ for (const verdict of ['QUALIFIED', 'REVIEW_REQUIRED'] as const) {
     await page.goto('/')
     await completeLocation(page)
 
-    const action = page.getByRole('button', { name: '현장 사진 선택하기' })
-    await expect(action).toBeEnabled()
-    await expect(page.locator('.result strong')).toContainText(verdict === 'QUALIFIED' ? '완료' : '검토 필요')
-    if (verdict === 'REVIEW_REQUIRED') await expect(page.getByText('위치 인증 완료')).toHaveCount(0)
-
-    await page.locator('body').focus()
-    await action.click()
     await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeFocused()
+    await expect(page.locator('.verification-flow')).toHaveCount(0)
+    if (verdict === 'REVIEW_REQUIRED') await expect(page.getByText('위치 인증 완료')).toHaveCount(0)
 
     await page.locator('#photos').setInputFiles({
       name: 'proof.jpg',
       mimeType: 'image/jpeg',
       buffer: Buffer.from('photo'),
     })
-    await expect(action).toHaveCount(0)
     await expect(page.getByRole('button', { name: '사진 제출', exact: true })).toBeEnabled()
   })
 }
