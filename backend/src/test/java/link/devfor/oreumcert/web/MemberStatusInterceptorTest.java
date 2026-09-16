@@ -105,7 +105,7 @@ class MemberStatusInterceptorTest {
         when(authentication.profile(anyString())).thenAnswer(invocation -> {
             var userRef = invocation.getArgument(0, String.class);
             var role = "admin".equals(userRef) ? MemberRole.ADMIN : MemberRole.MEMBER;
-            return new link.devfor.oreumcert.auth.AuthenticationService.Principal(userRef, role, null);
+            return new link.devfor.oreumcert.auth.AuthenticationService.Principal(userRef, role, null, false);
         });
         return new MemberStatusInterceptor(guard, new CurrentActorResolver(authentication));
     }

@@ -26,6 +26,12 @@ public class Member {
     @Column(name = "display_name", length = 100)
     private String displayName;
 
+    @Column(name = "avatar_object_key", length = 255)
+    private String avatarObjectKey;
+
+    @Column(name = "avatar_content_type", length = 50)
+    private String avatarContentType;
+
     @Column(name = "suspension_reason")
     private String suspensionReason;
 
@@ -87,6 +93,22 @@ public class Member {
         this.updatedAt = now;
     }
 
+    public void updateAvatar(String objectKey, String contentType, Instant now) {
+        this.avatarObjectKey = objectKey;
+        this.avatarContentType = contentType;
+        this.updatedAt = now;
+    }
+
+    public void clearAvatar(Instant now) {
+        this.avatarObjectKey = null;
+        this.avatarContentType = null;
+        this.updatedAt = now;
+    }
+
+    public boolean hasAvatar() {
+        return avatarObjectKey != null && !avatarObjectKey.isBlank();
+    }
+
     public void withdraw(Instant now) {
         this.status = MemberStatus.WITHDRAWN;
         this.withdrawnAt = now;
@@ -109,6 +131,8 @@ public class Member {
 
     public MemberRole getRole() { return role; }
     public String getDisplayName() { return displayName; }
+    public String getAvatarObjectKey() { return avatarObjectKey; }
+    public String getAvatarContentType() { return avatarContentType; }
     public Instant getWithdrawnAt() { return withdrawnAt; }
 
     public String getSuspensionReason() {

@@ -39,6 +39,25 @@ class MemberTest {
     }
 
     @Test
+    @DisplayName("프로필 사진을 등록하면 저장소 키와 형식이 기록되고 삭제하면 초기화된다")
+    void updatesAndClearsAvatar() {
+        var member = Member.active("starter", Instant.parse("2026-09-10T10:00:00Z"));
+
+        member.updateAvatar("private/avatars/starter/a.png", "image/png", Instant.parse("2026-09-10T11:00:00Z"));
+
+        assertThat(member.getAvatarObjectKey()).isEqualTo("private/avatars/starter/a.png");
+        assertThat(member.getAvatarContentType()).isEqualTo("image/png");
+        assertThat(member.hasAvatar()).isTrue();
+        assertThat(member.getUpdatedAt()).isEqualTo(Instant.parse("2026-09-10T11:00:00Z"));
+
+        member.clearAvatar(Instant.parse("2026-09-10T12:00:00Z"));
+
+        assertThat(member.getAvatarObjectKey()).isNull();
+        assertThat(member.getAvatarContentType()).isNull();
+        assertThat(member.hasAvatar()).isFalse();
+    }
+
+    @Test
     @DisplayName("정지 해제 시 상태가 ACTIVE로 변경되고 정지 사유와 시각이 초기화된다")
     void activatesSuspendedMember() {
         var createTime = Instant.parse("2026-09-10T10:00:00Z");

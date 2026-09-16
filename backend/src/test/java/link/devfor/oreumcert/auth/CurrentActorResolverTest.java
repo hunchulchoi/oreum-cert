@@ -65,7 +65,7 @@ class CurrentActorResolverTest {
     private static CurrentActorResolver resolver(MemberRole role) {
         var authentication = mock(AuthenticationService.class);
         when(authentication.profile("session-member"))
-                .thenReturn(new AuthenticationService.Principal("session-member", role, null));
+                .thenReturn(new AuthenticationService.Principal("session-member", role, null, false));
         return new CurrentActorResolver(authentication);
     }
 }

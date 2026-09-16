@@ -104,7 +104,9 @@ public class AuthenticationService {
         return prefix + UUID.nameUUIDFromBytes(subject.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
-    public record Principal(String userRef, MemberRole role, String displayName) {
-        static Principal from(Member member) { return new Principal(member.getUserRef(), member.getRole(), member.getDisplayName()); }
+    public record Principal(String userRef, MemberRole role, String displayName, boolean hasAvatar) {
+        static Principal from(Member member) {
+            return new Principal(member.getUserRef(), member.getRole(), member.getDisplayName(), member.hasAvatar());
+        }
     }
 }

@@ -23,7 +23,8 @@ public class MemberWebMvcConfiguration implements WebMvcConfigurer {
         registry.addInterceptor(new MemberStatusInterceptor(guard, actors))
                 .addPathPatterns(
                         "/api/v1/oreums/*/verifications",
-                        "/api/v1/verifications/*/photos"
+                        "/api/v1/verifications/*/photos",
+                        "/api/v1/me/avatar"
                 )
                 .excludePathPatterns(
                         "/api/v1/admin/**"
