@@ -83,9 +83,8 @@ test('a qualified decision shows the measured distance bucket, not zero', async 
   await requestLocationPermission(page)
 
   await expect(page.locator('.result-distance')).toHaveText('인증 지점과 약 20m')
-  await expect(page.locator('.result strong')).toContainText('완료')
-  await expect(page.locator('.steps article').first().locator('em')).toHaveText('확인 완료')
-  await expect(page.getByRole('button', { name: '현장 사진 선택하기' })).toBeEnabled()
+  await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeVisible()
+  await expect(page.locator('#photos')).toBeEnabled()
 })
 
 test('a review-required decision shows review state and leads to photo submission', async ({ page }) => {
@@ -97,17 +96,14 @@ test('a review-required decision shows review state and leads to photo submissio
   await page.goto('/')
   await requestLocationPermission(page)
 
-  await expect(page.getByText('데모 자동 판정 대신 검토가 필요합니다. 현장 사진을 첨부해 주세요.')).toBeVisible()
+  await expect(page.locator('.review-banner')).toContainText('수동 검토')
   await expect(page.locator('.result-distance')).toHaveText('인증 지점과 약 100m')
-  await expect(page.locator('.result strong')).toContainText('검토 필요')
-  await expect(page.locator('.steps article').first().locator('em')).toHaveText('검토 필요')
-  const cta = page.getByRole('button', { name: '현장 사진 선택하기' })
-  await expect(cta).toBeEnabled()
   await expect(page.locator('#photos')).toBeVisible()
   await expect(page.getByText('위치 인증 완료')).toBeHidden()
-
-  await cta.click()
   await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeFocused()
+
+  await page.locator('#photos').setInputFiles({ name: 'proof.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('photo') })
+  await expect(page.getByRole('button', { name: '수동 검토용 사진 제출' })).toBeEnabled()
 })
 
 test('the verification radius follows the API even when Kakao Maps is disabled', async ({ page }) => {
@@ -121,7 +117,7 @@ test('the verification radius follows the API even when Kakao Maps is disabled',
   await page.route('**/api/v1/oreums/oreum-1', route => route.fulfill({
     json: { mapLocation: { latitude: 33.5, longitude: 126.5, label: '검수 정상', radiusMeters: 250 } },
   }))
-  await page.goto('/')
+  await page.goto('/#explore')
 
   await expect(page.locator('.oreum-record dd', { hasText: '인증 반경 250m' })).toBeVisible()
 })
@@ -170,7 +166,7 @@ test('detaches stale measured-position overlays when retrying after out-of-range
   await grantLocation(page)
   await page.goto('/')
   await requestLocationPermission(page)
-  await expect(page.locator('.result-distance')).toHaveText('인증 지점과 약 500m')
+  await expect(page.locator('.result-distance')).toHaveText('약 500m · 반경 밖')
 
   await page.getByRole('button', { name: '인증 지점 다시 확인' }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
@@ -197,7 +193,7 @@ test('clears the stale distance and overlays while retrying after out-of-range',
   await grantLocation(page)
   await page.goto('/')
   await requestLocationPermission(page)
-  await expect(page.locator('.result-distance')).toHaveText('인증 지점과 약 500m')
+  await expect(page.locator('.result-distance')).toHaveText('약 500m · 반경 밖')
 
   await page.getByRole('button', { name: '인증 지점 다시 확인' }).click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
@@ -228,9 +224,10 @@ test('asks for confirmation before switching oreum after an out-of-range verdict
   await grantLocation(page)
   await page.goto('/')
   await requestLocationPermission(page)
-  await expect(page.locator('.result-distance')).toHaveText('인증 지점과 약 500m')
+  await expect(page.locator('.result-distance')).toHaveText('약 500m · 반경 밖')
 
-  await page.getByRole('button', { name: '검색' }).click()
+  await page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('button', { name: '탐색' }).click()
+  await page.getByRole('button', { name: '오름 검색' }).click()
   await page.getByRole('button', { name: /다른오름/ }).click()
 
   await expect(page.getByRole('dialog')).toBeVisible()
@@ -247,5 +244,5 @@ test('announces the distance to screen readers when out of range', async ({ page
   await page.goto('/')
   await requestLocationPermission(page)
 
-  await expect(page.locator('.result [role="status"]')).toContainText('거리 약 500미터')
+  await expect(page.getByTestId('gps-announcement')).toContainText('거리 약 500미터')
 })

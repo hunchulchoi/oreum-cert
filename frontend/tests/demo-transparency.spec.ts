@@ -56,8 +56,9 @@ test('labels a signed-in synthetic oreum and its demo verification point', async
   await page.goto('/')
 
   await expect(page.getByText('아주 긴 이름을 가진 검수 회원 님')).toBeVisible()
-  await expect(page.getByText('가상 오름', { exact: true })).toBeVisible()
+  await expect(page.getByText('가상 오름', { exact: true }).first()).toBeVisible()
   await expect(page.getByRole('heading', { name: '가상 인증 지점' })).toBeVisible()
+  await page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('button', { name: '탐색', exact: true }).click()
   await expect(page.getByText('가상 설정 고도 123m')).toBeVisible()
   await expectPersistentDisclosure(page)
 })

@@ -33,14 +33,16 @@ test('bottom navigation has exact names, hidden icons, keyboard behavior, and vi
   await page.goto('/#certification')
 
   const navigation = page.getByRole('navigation', { name: '주요 메뉴' })
-  const certification = navigation.getByRole('button', { name: '오름 인증', exact: true })
-  const record = navigation.getByRole('button', { name: '인증 기록', exact: true })
+  const certification = navigation.getByRole('button', { name: '인증', exact: true })
+  const record = navigation.getByRole('button', { name: '내 기록', exact: true })
+  await expect(navigation.getByRole('button', { name: '탐색', exact: true })).toBeVisible()
+  await expect(navigation.getByRole('button', { name: '앨범', exact: true })).toBeVisible()
   await expect(navigation.getByRole('button', { name: '기록하기', exact: true })).toHaveCount(0)
   await expect(certification).toHaveAttribute('type', 'button')
   await expect(record).toHaveAttribute('type', 'button')
   await expect(certification).toHaveAttribute('aria-current', 'page')
   const navigationIcons = navigation.locator('.nav-icon')
-  await expect(navigationIcons).toHaveCount(2)
+  await expect(navigationIcons).toHaveCount(4)
   for (const icon of await navigationIcons.all()) await expect(icon).toHaveAttribute('aria-hidden', 'true')
 
   await page.locator('body').focus()
@@ -84,7 +86,7 @@ test('progress and unmeasured GPS result expose concise semantic status', async 
   }
   await expect(page.locator('.step-line')).toHaveAttribute('aria-hidden', 'true')
 
-  const result = page.locator('.result').getByRole('status')
+  const result = page.getByTestId('gps-announcement')
   await expect(result).toHaveAttribute('aria-atomic', 'true')
   await expect(result).toHaveText(/데모 위치 판정 측정 전\./)
   await expect(page.locator('.result .info')).toHaveAttribute('aria-hidden', 'true')
@@ -93,9 +95,9 @@ test('progress and unmeasured GPS result expose concise semantic status', async 
   }
 })
 
-for (const [verdict, resultText, stepText] of [
-  ['QUALIFIED', '데모 위치 판정 적합. 거리 약 20미터.', '확인 완료'],
-  ['REVIEW_REQUIRED', '데모 위치 판정 검토 필요. 거리 약 100미터. 현장 사진을 첨부해 주세요.', '검토 필요'],
+for (const [verdict, resultText] of [
+  ['QUALIFIED', '데모 위치 판정 적합. 거리 약 20미터.'],
+  ['REVIEW_REQUIRED', '데모 위치 판정 검토 필요. 거리 약 100미터. 현장 사진을 첨부해 주세요.'],
 ] as const) {
   test(`${verdict} exposes one GPS announcement and the current photo step`, async ({ page }) => {
     await stubApp(page)
@@ -104,11 +106,10 @@ for (const [verdict, resultText, stepText] of [
     await page.getByRole('button', { name: 'GPS 위치 확인 시작' }).click()
     await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
 
-    const progress = page.getByRole('list', { name: '인증 진행 상황' })
-    await expect(progress.getByRole('listitem').first()).toContainText(stepText)
-    await expect(progress.getByRole('listitem').first()).not.toHaveAttribute('aria-current', 'step')
-    await expect(progress.getByRole('listitem').nth(1)).toHaveAttribute('aria-current', 'step')
-    await expect(page.locator('.result').getByRole('status')).toHaveText(resultText)
-    await expect(page.locator('.result').getByRole('status')).toHaveCount(1)
+    await expect(page.locator('.flow-header__step')).toHaveText('2/3')
+    await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeVisible()
+    const announcements = page.getByTestId('gps-announcement')
+    await expect(announcements).toHaveCount(1)
+    await expect(announcements).toHaveText(resultText)
   })
 }

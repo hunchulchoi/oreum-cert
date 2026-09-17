@@ -171,7 +171,7 @@ for (const verdict of ['QUALIFIED', 'REVIEW_REQUIRED'] as const) {
       mimeType: 'image/jpeg',
       buffer: Buffer.from('photo'),
     })
-    await expect(page.getByRole('button', { name: '사진 제출', exact: true })).toBeEnabled()
+    await expect(page.getByRole('button', { name: verdict === 'QUALIFIED' ? '사진 제출' : '수동 검토용 사진 제출', exact: true })).toBeEnabled()
   })
 }
 

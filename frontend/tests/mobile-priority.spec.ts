@@ -27,10 +27,10 @@ async function box(locator: Locator) {
 
 async function expectCertificationFlowDomOrder(page: Page) {
   const order = await page.locator('.hero-frame').evaluate((hero) =>
-    [...hero.querySelectorAll('.oreum-record, .result, .primary-action, .map-section, .steps')]
-      .map(element => [...element.classList].find(name => ['oreum-record', 'result', 'primary-action', 'map-section', 'steps'].includes(name))),
+    [...hero.querySelectorAll('.stage-oreum, .result, .primary-action, .map-section, .steps')]
+      .map(element => [...element.classList].find(name => ['stage-oreum', 'result', 'primary-action', 'map-section', 'steps'].includes(name))),
   )
-  expect(order).toEqual(['oreum-record', 'result', 'primary-action', 'map-section', 'steps'])
+  expect(order).toEqual(['stage-oreum', 'result', 'primary-action', 'map-section', 'steps'])
 }
 
 test('puts the ready mobile action before decorative and map content in the first viewport', async ({ page }) => {
@@ -41,7 +41,7 @@ test('puts the ready mobile action before decorative and map content in the firs
   await expectCertificationFlowDomOrder(page)
 
   const [card, result, action, map, navigation] = await Promise.all([
-    box(page.locator('.oreum-record')),
+    box(page.locator('.stage-oreum')),
     box(page.locator('.result')),
     box(page.getByRole('button', { name: 'GPS 위치 확인 시작' })),
     box(page.locator('.map-section')),
@@ -63,7 +63,7 @@ test('keeps desktop DOM and visual flow in certification priority order', async 
 
   await expectCertificationFlowDomOrder(page)
   const [card, result, action, map] = await Promise.all([
-    box(page.locator('.oreum-record')),
+    box(page.locator('.stage-oreum')),
     box(page.locator('.result')),
     box(page.getByRole('button', { name: 'GPS 위치 확인 시작' })),
     box(page.locator('.map-section')),
@@ -92,7 +92,7 @@ for (const width of [360, 390]) {
     await stubReadyApp(page)
     await page.goto('/')
 
-    for (const selector of ['.demo-disclosure span', '.oreum-record h1', '.result b', '.result .result-visual p', '.steps-heading p', '.privacy']) {
+    for (const selector of ['.demo-disclosure span', '.stage-oreum b', '.result b', '.result .result-visual p', '.steps-heading p', '.privacy']) {
       const lines = await page.locator(selector).evaluate(element => {
         const node = element.firstChild
         if (!node) return []
@@ -173,7 +173,7 @@ test('keeps selected solid-surface text combinations above WCAG AA after rgba co
       const backdrop = luminance(background(element))
       return [selector, (Math.max(foreground, backdrop) + .05) / (Math.min(foreground, backdrop) + .05)]
     }))
-  }, ['.demo-disclosure span', '.oreum-record p', '.privacy', '.primary-action', '.nav-item.active span'])
+  }, ['.demo-disclosure span', '.result .result-visual p', '.privacy', '.primary-action', '.nav-item.active span'])
 
   for (const ratio of Object.values(ratios)) expect(ratio).toBeGreaterThanOrEqual(4.5)
 })

@@ -82,7 +82,7 @@ test('skips the repeated preflight when geolocation permission is already grante
   await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
 
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByText('데모 판정 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
+  await expect(page.getByText('데모 판정 기준을 충족했습니다.')).toBeVisible()
 })
 
 test('opens recovery guidance immediately when permission is already denied', async ({ page }) => {
@@ -120,7 +120,7 @@ test('ignores a delayed permission result after successful logout', async ({ pag
   await page.evaluate(() => (window as Window & { __resolvePermissionQuery: () => void }).__resolvePermissionQuery())
 
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByText('GPS 버튼을 누르면 합성 데이터 기준의 데모 위치 판정을 시작합니다.', { exact: true })).toBeVisible()
+  await expect(page.getByText('‘GPS 위치 확인 시작’을 누르면 데모 위치 판정을 진행합니다.', { exact: true })).toBeVisible()
 })
 
 test('deduplicates rapid permission checks and starts one GPS challenge', async ({ page }) => {
@@ -146,7 +146,7 @@ test('deduplicates rapid permission checks and starts one GPS challenge', async 
   await action.dispatchEvent('click')
   await action.dispatchEvent('click')
 
-  await expect(page.getByText('데모 판정 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
+  await expect(page.getByText('데모 판정 기준을 충족했습니다.')).toBeVisible()
   expect(await page.evaluate(() => (window as Window & { __permissionQueries: number }).__permissionQueries)).toBe(1)
   expect(challenges).toBe(1)
 })
@@ -276,7 +276,7 @@ test('unlocks photo submission when the server requires manual location review',
   await page.goto('/')
   await requestLocationPermission(page)
 
-  await expect(page.getByText('데모 자동 판정 대신 검토가 필요합니다. 현장 사진을 첨부해 주세요.')).toBeVisible()
+  await expect(page.locator('.review-banner')).toContainText('수동 검토')
   await expect(page.locator('#photos')).toBeVisible()
 })
 
@@ -305,9 +305,8 @@ test('unlocks photo submission after a qualified location decision', async ({ pa
   await page.goto('/')
   await requestLocationPermission(page)
 
-  await expect(page.getByText('데모 판정 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
-  await expect(page.locator('#photos')).toBeVisible()
-  await expect(page.getByRole('button', { name: '현장 사진 선택하기' })).toBeEnabled()
+  await expect(page.getByText('데모 판정 기준을 충족했습니다.')).toBeVisible()
+  await expect(page.locator('#photos')).toBeEnabled()
 })
 
 test('allows a fresh location challenge retry after a decision response failure', async ({ page }) => {
@@ -343,7 +342,7 @@ test('allows a fresh location challenge retry after a decision response failure'
 
   await action.click()
   await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
-  await expect(page.getByText('데모 판정 기준을 충족했습니다 · 거리 약 20m')).toBeVisible()
+  await expect(page.getByText('데모 판정 기준을 충족했습니다.')).toBeVisible()
   await expect(page.locator('#photos')).toBeVisible()
   expect(challengeNumber).toBe(2)
 })

@@ -65,23 +65,23 @@
 .step-icon { border-color: #9ca69f; color: var(--basalt-ink); }
 .steps article.active em { color: var(--moss-strong); }
 
-.primary-action, .record-action, .photo-submit button, .permission-modal__panel button:not(.permission-modal__close),
+.primary-action, .record-action, .photo-submit button:not(.photo-submit__remeasure), .permission-modal__panel button:not(.permission-modal__close),
 .oreum-state--message button, .oreum-discovery__controls button, .oreum-discovery__status button,
-.oreum-switch-actions__confirm, .kakao-login {
+.oreum-switch-actions__confirm {
   border-color: var(--moss) !important;
   background: var(--moss) !important;
   color: #fffdf8 !important;
   box-shadow: 0 10px 22px rgba(47, 107, 79, .20);
   transition: background-color .2s ease, box-shadow .2s ease, transform .2s ease;
 }
-.primary-action:hover, .record-action:hover, .photo-submit button:hover,
+.primary-action:hover, .record-action:hover, .photo-submit button:not(.photo-submit__remeasure):hover,
 .permission-modal__panel button:not(.permission-modal__close):hover, .oreum-state--message button:hover,
 .oreum-discovery__controls button:hover, .oreum-discovery__status button:hover,
-.oreum-switch-actions__confirm:hover, .kakao-login:hover { background: var(--moss-strong) !important; transform: translateY(-1px); }
-.primary-action:active, .record-action:active, .photo-submit button:active,
+.oreum-switch-actions__confirm:hover { background: var(--moss-strong) !important; transform: translateY(-1px); }
+.primary-action:active, .record-action:active, .photo-submit button:not(.photo-submit__remeasure):active,
 .permission-modal__panel button:not(.permission-modal__close):active, .oreum-state--message button:active,
 .oreum-discovery__controls button:active, .oreum-discovery__status button:active,
-.oreum-switch-actions__confirm:active, .kakao-login:active { transform: translateY(0) scale(.98); }
+.oreum-switch-actions__confirm:active { transform: translateY(0) scale(.98); }
 
 .map-retry, .logout, .oreum-switch-actions button:not(.oreum-switch-actions__confirm),
 .photo-preview button, .photo-picker input::file-selector-button {

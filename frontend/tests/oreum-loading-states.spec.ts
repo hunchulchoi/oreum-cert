@@ -39,6 +39,7 @@ test('shows a truthful loading state until the oreum API responds', async ({ pag
 
   releaseResponse()
   await expect(page.getByRole('heading', { name: OREUM.name })).toBeVisible()
+  await page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('button', { name: '탐색', exact: true }).click()
   await expect(page.getByText('실제 인증 지점 정보 미제공')).toBeVisible()
   await expect(page.getByText('실제 소요 시간 정보 미제공')).toBeVisible()
 })
@@ -330,6 +331,6 @@ for (const state of ['error', 'empty'] as const) {
     await expect(page.getByText('오름 정보를 불러온 뒤 인증 기록을 확인할 수 있어요.')).toBeVisible()
     await expect(page.getByText(previousGuidance)).toHaveCount(0)
     releaseRetry()
-    await expect(page.getByRole('heading', { name: OREUM.name })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '내 기록' })).toBeVisible()
   })
 }

@@ -144,6 +144,7 @@ test('record view shows the restored verification details', async ({ page }) => 
   await page.getByRole('button', { name: '인증 기록 보기' }).click()
   const record = page.getByRole('dialog', { name: '내 인증 기록' })
   await expect(record).toBeVisible()
+  await record.locator('summary', { hasText: '상세 정보' }).click()
   await expect(record.getByText(VERIFICATION_ID)).toBeVisible()
   await expect(record.getByText('승인됨')).toBeVisible()
   await expect(record.getByText('현장 확인 완료')).toBeVisible()
@@ -265,11 +266,12 @@ test('logout clears all restored member verification state', async ({ page }) =>
   await page.getByRole('button', { name: '로그아웃' }).click()
 
   await expect(page.getByTestId('receipt-id')).toHaveCount(0)
-  const recordNavigation = page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('button', { name: '인증 기록', exact: true })
+  const recordNavigation = page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('button', { name: '내 기록', exact: true })
   await expect(recordNavigation).toBeEnabled()
   await recordNavigation.click()
-  await expect(page.getByText('아직 확인할 인증 기록이 없습니다. 오름 인증을 완료하면 이곳에서 확인할 수 있어요.')).toBeVisible()
-  await expect(page.getByText('GPS 버튼을 누르면 합성 데이터 기준의 데모 위치 판정을 시작합니다.', { exact: true })).toBeVisible()
+  await expect(page.getByText('내 기록 확인하기')).toBeVisible()
+  await page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('button', { name: '인증', exact: true }).click()
+  await expect(page.getByText('‘GPS 위치 확인 시작’을 누르면 데모 위치 판정을 진행합니다.', { exact: true })).toBeVisible()
   await expect(page.locator('#photos')).toHaveCount(0)
 })
 
@@ -297,7 +299,7 @@ test('an in-flight upload cannot restore member state after logout', async ({ pa
 
   await expect(page.getByTestId('receipt-id')).toHaveCount(0)
   await expect(page.locator('#photos')).toHaveCount(0)
-  await expect(page.getByText('GPS 버튼을 누르면 합성 데이터 기준의 데모 위치 판정을 시작합니다.', { exact: true })).toBeVisible()
+  await expect(page.getByText('‘GPS 위치 확인 시작’을 누르면 데모 위치 판정을 진행합니다.', { exact: true })).toBeVisible()
 })
 
 test('a restored draft does not leak stale details when post-upload refresh fails', async ({ page }) => {
@@ -357,7 +359,7 @@ test('a delayed GPS response cannot restore verification state after logout', as
   await page.getByRole('button', { name: '로그아웃' }).click()
   releaseChallenge()
 
-  await expect(page.getByText('GPS 버튼을 누르면 합성 데이터 기준의 데모 위치 판정을 시작합니다.', { exact: true })).toBeVisible()
+  await expect(page.getByText('‘GPS 위치 확인 시작’을 누르면 데모 위치 판정을 진행합니다.', { exact: true })).toBeVisible()
   await expect(page.locator('#photos')).toHaveCount(0)
   await expect(page.getByTestId('receipt-id')).toHaveCount(0)
 })
@@ -374,8 +376,8 @@ test('record details behave as a keyboard modal and restore trigger focus', asyn
   await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: '기록 닫기' })).toBeFocused()
   await page.keyboard.press('Escape')
-  await expect(dialog).toBeHidden()
-  await expect(trigger).toBeFocused()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('button', { name: '인증', exact: true })).toBeFocused()
 })
 
 test('a successful upload is retained when a concurrent logout fails', async ({ page }) => {
