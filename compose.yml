@@ -23,6 +23,8 @@ services:
       KAKAO_JS_KEY: ${KAKAO_JS_KEY}
       KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET}
       KAKAO_REDIRECT_URI: ${KAKAO_REDIRECT_URI}
+      JAVA_TOOL_OPTIONS: "-Xmx256m"
+    mem_limit: 512m
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health/readiness"]
       interval: 10s
