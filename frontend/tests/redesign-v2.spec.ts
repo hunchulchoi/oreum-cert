@@ -113,7 +113,7 @@ test('out-of-range verdict shows km distance, hides photo CTA, keeps remeasure',
   await expect(page.getByText('10953860')).toHaveCount(0)
   await expect(page.locator('#photos')).toHaveCount(0)
   await expect(page.getByRole('button', { name: '인증 지점 다시 확인' })).toBeVisible()
-  await expect(page.getByText(/정확도 ±30m/)).toBeVisible()
+  await expect(page.locator('.result-meta', { hasText: '정확도 ±30m' })).toBeVisible()
 })
 
 test('review-required verdict marks photo submission as manual-review only', async ({ page }) => {
@@ -125,7 +125,7 @@ test('review-required verdict marks photo submission as manual-review only', asy
   await page.goto('/')
   await measureLocation(page)
 
-  await expect(page.getByText(/정확도 ±120m/)).toBeVisible()
+  await expect(page.locator('.result-meta', { hasText: '정확도 ±120m' })).toBeVisible()
   await expect(page.locator('.review-banner')).toContainText('수동 검토')
   await expect(page.getByRole('button', { name: '수동 검토용 사진 제출' })).toBeVisible()
 })
@@ -196,6 +196,65 @@ test('receipt hides the raw verification id behind a details toggle', async ({ p
   await expect(idRow).toBeHidden()
   await receipt.locator('summary').click()
   await expect(idRow).toBeVisible()
+})
+
+test('returning to the location stage keeps a CTA that resumes the photo step', async ({ page }) => {
+  await mockBase(page, { signedIn: true })
+  await grantLocation(page)
+  await page.route('**/api/v1/location-decisions', route => route.fulfill({
+    json: { verdict: 'QUALIFIED', reasonCode: 'WITHIN_POLICY', distanceBucketMeters: 20, accuracyBucketMeters: 10, measuredAgeSeconds: 1 },
+  }))
+  await page.goto('/')
+  await measureLocation(page)
+
+  await page.locator('#photos').setInputFiles({ name: 'trail.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) })
+  await page.getByRole('button', { name: '‹ 위치 확인' }).click()
+
+  const resume = page.getByRole('button', { name: '현장 사진 선택하기' })
+  await expect(resume).toBeVisible()
+  await resume.click()
+  await expect(page.getByRole('heading', { name: '현장 사진 추가' })).toBeVisible()
+  await expect(page.locator('.photo-previews .photo-preview')).toHaveCount(1)
+})
+
+test('album reflects a photo submitted after the records cache was filled', async ({ page }) => {
+  const earlier = {
+    verificationId: 'verification-0', oreumId: 'oreum-2', status: 'APPROVED', reason: null,
+    updatedAt: '2026-09-15T01:00:00Z', location: null,
+    album: { photos: [{ photoId: 'photo-0', cover: true, contentType: 'image/jpeg' }] },
+  }
+  const submitted = {
+    verificationId: 'verification-1', oreumId: 'oreum-1', status: 'REVIEW_PENDING', reason: null,
+    updatedAt: '2026-09-17T01:00:00Z',
+    location: { verdict: 'QUALIFIED', reasonCode: 'WITHIN_POLICY', distanceBucketMeters: 20, accuracyBucketMeters: 10, measuredAgeSeconds: 1, policyVersion: 1 },
+    album: { photos: [{ photoId: 'photo-1', cover: true, contentType: 'image/jpeg' }] },
+  }
+  await mockBase(page, { signedIn: true })
+  await grantLocation(page)
+  let submissions = 0
+  await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: submissions > 0 ? [submitted, earlier] : [earlier] }))
+  await page.route('**/api/v1/location-decisions', route => route.fulfill({
+    json: { verdict: 'QUALIFIED', reasonCode: 'WITHIN_POLICY', distanceBucketMeters: 20, accuracyBucketMeters: 10, measuredAgeSeconds: 1 },
+  }))
+  await page.route('**/api/v1/oreums/oreum-1/verifications', route => {
+    submissions += 1
+    return route.fulfill({ json: { verificationId: 'verification-1', status: 'UPLOADED' } })
+  })
+  await page.route('**/api/v1/verifications/verification-1/photos', route => route.fulfill({ status: 201, json: { uploadedCount: 1 } }))
+  await page.route('**/api/v1/verifications/*/photos/*/thumbnail-access-link', route => route.fulfill({
+    json: { url: `https://img.example/${route.request().url().split('/photos/')[1]}` },
+  }))
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+  await page.route('https://img.example/**', route => route.fulfill({ status: 200, contentType: 'image/png', body: png }))
+
+  await page.goto('/')
+  await measureLocation(page)
+  await page.locator('#photos').setInputFiles({ name: 'trail.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) })
+  await page.getByRole('button', { name: '사진 제출' }).click()
+  await expect(page.locator('.receipt')).toBeVisible()
+
+  await page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('button', { name: '앨범', exact: true }).click()
+  await expect(page.locator('.album-grid li')).toHaveCount(2)
 })
 
 test('kakao login button keeps the Kakao brand color, not the moss CTA color', async ({ page }) => {

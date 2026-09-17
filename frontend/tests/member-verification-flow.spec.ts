@@ -377,7 +377,8 @@ test('record details behave as a keyboard modal and restore trigger focus', asyn
   await expect(page.getByRole('button', { name: '기록 닫기' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('button', { name: '인증', exact: true })).toBeFocused()
+  await expect(page).toHaveURL(/#record$/)
+  await expect(page.getByRole('button', { name: /검수오름/ })).toBeFocused()
 })
 
 test('a successful upload is retained when a concurrent logout fails', async ({ page }) => {

@@ -116,6 +116,47 @@ test('ignores duplicate retry activations and keeps focus while reloading', asyn
   expect(detailRequests).toBe(2)
 })
 
+test('reinitializes the map when returning to the location stage', async ({ page }) => {
+  await page.route('**/api/v1/public/integrations', route => route.fulfill({
+    json: { kakao: { oauthEnabled: false, maps: { enabled: true, javascriptKey: 'test-js-key' } } },
+  }))
+  await page.route('**/api/v1/me/profile', route => route.fulfill({ json: { userRef: 'member-1', displayName: '검수회원', hasAvatar: true } }))
+  await page.route('**/api/v1/me/verifications', route => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/oreums?size=1', route => route.fulfill({ json: { items: [OREUM] } }))
+  await page.route('**/api/v1/oreums/oreum-1', route => route.fulfill({ json: DETAIL }))
+  await page.route('https://dapi.kakao.com/**', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `window.kakao={maps:{load:function(callback){callback()},LatLng:function(){},LatLngBounds:function(){this.extend=function(){}},Map:function(element){window.__mapInit=(window.__mapInit||0)+1;element.dataset.mapReady='true';element.appendChild(document.createElement('i'));this.setCenter=function(){};this.setBounds=function(){}},Marker:function(){this.setMap=function(){}},Circle:function(){this.setMap=function(){}},CustomOverlay:function(){this.setMap=function(){}}}}`,
+  }))
+  await page.route('**/api/v1/oreums/oreum-1/location-challenges', route => route.fulfill({
+    json: { id: 'challenge-1', nonce: 'nonce-1' },
+  }))
+  await page.route('**/api/v1/location-decisions', route => route.fulfill({
+    json: { verdict: 'QUALIFIED', distanceBucketMeters: 20 },
+  }))
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (success: PositionCallback) => success({
+          coords: { latitude: 33.52, longitude: 126.83, accuracy: 10 },
+          timestamp: Date.now(),
+        } as GeolocationPosition),
+      },
+    })
+  })
+
+  await page.goto('/')
+  await expect(page.getByRole('img', { name: '검수오름 가상 인증 지점 지도' })).toHaveAttribute('data-map-ready', 'true')
+
+  await page.getByRole('button', { name: /GPS 위치 확인 시작/ }).click()
+  await page.getByRole('button', { name: '위치 권한 요청하기' }).click()
+  await page.getByRole('button', { name: '‹ 위치 확인' }).click()
+
+  await expect(page.locator('.kakao-map')).toHaveAttribute('data-map-ready', 'true')
+  expect(await page.evaluate(() => (window as unknown as { __mapInit?: number }).__mapInit ?? 0)).toBe(2)
+})
+
 test('a map failure does not block the GPS certification flow', async ({ page }) => {
   await mockBase(page)
   await page.route('**/api/v1/oreums/oreum-1', route => route.fulfill({ json: DETAIL }))

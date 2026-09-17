@@ -106,7 +106,7 @@ test('record detail dialog closes on escape and restores trigger focus', async (
 
   await page.keyboard.press('Escape')
 
-  await expect(page).toHaveURL(/#certification$/)
+  await expect(page).toHaveURL(/#record$/)
   await expect(page.getByRole('dialog', { name: '내 인증 기록' })).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: '주요 메뉴' }).getByRole('button', { name: '인증', exact: true })).toBeFocused()
+  await expect(row).toBeFocused()
 })

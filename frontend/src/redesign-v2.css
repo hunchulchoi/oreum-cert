@@ -41,8 +41,12 @@
 .flow-header__step { color: var(--basalt-muted); font-size: 13px; font-weight: 500; }
 
 .stage-oreum {
-  font-size: 14px;
-  font-weight: 400;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stage-oreum__heading {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -50,6 +54,7 @@
   margin: 0;
   color: var(--basalt-muted);
   font-size: 14px;
+  font-weight: 400;
 }
 .stage-oreum b { color: var(--basalt-ink); font-size: 16px; }
 .stage-oreum .synthetic-chip { margin-top: 0; }
@@ -63,6 +68,10 @@
   font-size: 13px;
   font-weight: 700;
 }
+
+.steps--three .step-items { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.steps--three .step-line { left: 17%; right: 17%; }
+.steps--three .step-line i { width: 100%; }
 
 .result-meta {
   display: block;

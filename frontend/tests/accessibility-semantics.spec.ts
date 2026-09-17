@@ -78,8 +78,9 @@ test('progress and unmeasured GPS result expose concise semantic status', async 
   await page.goto('/')
 
   const progress = page.getByRole('list', { name: '인증 진행 상황' })
-  await expect(progress.getByRole('listitem')).toHaveCount(2)
+  await expect(progress.getByRole('listitem')).toHaveCount(3)
   await expect(progress.getByRole('listitem').first()).toContainText('GPS 위치 확인진행 전')
+  await expect(progress.getByRole('listitem').nth(2)).toContainText('인증 접수 결과')
   await expect(progress.getByRole('listitem').first()).toHaveAttribute('aria-current', 'step')
   for (const decoration of await progress.locator('.step-icon, .step-number').all()) {
     await expect(decoration).toHaveAttribute('aria-hidden', 'true')
@@ -97,7 +98,7 @@ test('progress and unmeasured GPS result expose concise semantic status', async 
 
 for (const [verdict, resultText] of [
   ['QUALIFIED', '데모 위치 판정 적합. 거리 약 20미터.'],
-  ['REVIEW_REQUIRED', '데모 위치 판정 검토 필요. 거리 약 100미터. 현장 사진을 첨부해 주세요.'],
+  ['REVIEW_REQUIRED', '데모 위치 판정 검토 필요. 거리 약 100미터. 자동 판정 기준을 충족하지 못했습니다. 현장 사진을 첨부해 주세요.'],
 ] as const) {
   test(`${verdict} exposes one GPS announcement and the current photo step`, async ({ page }) => {
     await stubApp(page)
